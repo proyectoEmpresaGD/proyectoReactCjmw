@@ -223,7 +223,7 @@ const HeaderUserMenu = ({
             "
         >
             {/*Boton de login activarlo cuando este preparado para utilizarlo*/}
-            <button
+            {/* <button
                 type="button"
                 onClick={
                     onToggle
@@ -304,7 +304,7 @@ const HeaderUserMenu = ({
                         "
                     />
                 )}
-            </button>
+            </button> */}
 
             <AnimatePresence>
                 {open && (
