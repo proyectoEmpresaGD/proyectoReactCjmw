@@ -1227,27 +1227,15 @@ export class ClientAreaModel {
         };
     }
 
-    async getOrdersByCustomerCode({
-        codclien,
-        ejercicio,
-    }) {
-        const params = [
-            codclien,
-        ];
-
+    async getOrdersByCustomerCode({ codclien, ejercicio, status = 'all', search = '', limit = 20, offset = 0 }) {
+        const params = [codclien];
         let ejercicioFilter = '';
-
         if (ejercicio) {
-            params.push(
-                String(ejercicio)
-            );
-
-            ejercicioFilter = `
-            AND BTRIM(p.ejercicio) = BTRIM($${params.length})
-        `;
+            params.push(String(ejercicio));
+            ejercicioFilter = `AND BTRIM(p.ejercicio) = BTRIM($${params.length})`;
         }
 
-        const query = `
+        const groupedQuery = `
         SELECT
             p.empresa,
             BTRIM(p.ejercicio) AS ejercicio,
@@ -1313,51 +1301,48 @@ export class ClientAreaModel {
             p.npedventa,
             p.codclien
 
-        ORDER BY
-            MIN(p.fecha) DESC,
-            p.npedventa DESC
-    `;
 
-        const {
-            rows,
-        } = await this.pool.query(
-            query,
-            params
+        `;
+
+        const conditions = [];
+        if (status === 'pending') conditions.push('NOT servido');
+        if (status === 'served') conditions.push('servido');
+        if (search.trim()) {
+            params.push(`%${search.trim().toLowerCase()}%`);
+            const pos = params.length;
+            conditions.push(`LOWER(CONCAT_WS(' ', ejercicio, canal, codserpedventa, npedventa, razclien, fecha::text, importe::text)) LIKE $${pos}`);
+        }
+        const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+        const base = `WITH grouped AS (${groupedQuery})`;
+        const countQuery = `${base} SELECT COUNT(*)::int AS total FROM grouped ${where}`;
+        const count = await this.pool.query(countQuery, params);
+        const total = Number(count.rows[0]?.total || 0);
+
+        const years = await this.pool.query(
+            `SELECT DISTINCT BTRIM(ejercicio) AS ejercicio FROM pedventa WHERE codclien = $1 AND ejercicio IS NOT NULL ORDER BY ejercicio DESC`,
+            [codclien]
         );
 
-        return rows.map(
-            (row) => ({
-                ...row,
-
-                cantidad:
-                    Number(
-                        row.cantidad ||
-                        0
-                    ),
-
-                importe:
-                    Number(
-                        row.importe ||
-                        0
-                    ),
-
-                lineas:
-                    Number(
-                        row.lineas ||
-                        0
-                    ),
-
-                servido:
-                    Boolean(
-                        row.servido
-                    ),
-
-                estado:
-                    row.servido
-                        ? 'served'
-                        : 'pending',
-            })
-        );
+        const pageParams = [...params, limit, offset];
+        const pageQuery = `${base} SELECT * FROM grouped ${where}
+            ORDER BY fecha DESC NULLS LAST, npedventa DESC, ejercicio DESC, canal, codserpedventa
+            LIMIT $${pageParams.length - 1} OFFSET $${pageParams.length}`;
+        const { rows } = await this.pool.query(pageQuery, pageParams);
+        const orders = rows.map(row => ({
+            ...row,
+            cantidad: Number(row.cantidad || 0),
+            importe: Number(row.importe || 0),
+            lineas: Number(row.lineas || 0),
+            servido: Boolean(row.servido),
+            estado: row.servido ? 'served' : 'pending',
+        }));
+        return {
+            orders,
+            total,
+            availableYears: years.rows.map(row => row.ejercicio).filter(Boolean),
+            hasMore: offset + orders.length < total,
+            nextOffset: offset + orders.length,
+        };
     }
 
     async getInvoiceDetailByCustomerCode({

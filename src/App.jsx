@@ -18,7 +18,6 @@ import MediaPage from "./app/media/pageMedia.jsx";
 import ColeccionesMarcaPage from "./components/colecciones/pageColeccionesMarca.jsx";
 import Confeccion from "./components/calculadora/confeccion.jsx";
 import ColeccionPage from "./components/colecciones/pageColeccion.jsx";
-import ScrollToTop from "./components/ScrollToTop.jsx";
 import CookieConsent from "./components/ComponenetesCookies/CookieConsent.jsx";
 import LoginPage from "./app/auth/LoginPage.jsx";
 import RegisterPage from "./app/auth/RegisterPage.jsx";
@@ -37,6 +36,7 @@ import AccountInvoiceOrdersPage from "./components/account/AccountInvoiceOrdersP
 import AccountOrderDetailPage from './components/account/AccountOrderDetailPage.jsx';
 import AccountOrdersPage from "./components/account/AccountOrdersPage.jsx";
 import ColeccionesPage from "./components/colecciones/pageColecciones.jsx";
+import ScrollToTopButton from "./components/common/ScrollToTopButton.jsx";
 function App() {
   const location = useLocation();
 
@@ -53,7 +53,7 @@ function App() {
     <>
       {/*Activar para que aparezca la animacion de navidad al entrar a la web */}
       {/* <LoadingScreen /> */}
-      <ScrollToTop />
+      <ScrollToTopButton />
       <CookieConsent />
       <Routes>
         <Route path="/" element={<Home />} />

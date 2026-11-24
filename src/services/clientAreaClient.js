@@ -99,31 +99,27 @@ export function getInvoicePdfUrl({
     )}/pdf`;
 }
 
-export async function getOrders(
-    ejercicio
-) {
-    const query =
-        ejercicio
-            ? `?ejercicio=${encodeURIComponent(
-                ejercicio
-            )}`
-            : '';
+export async function getOrders({
+    ejercicio,
+    status = 'all',
+    search = '',
+    limit = 20,
+    offset = 0,
+} = {}) {
+    const params = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+    });
 
-    const response =
-        await fetch(
-            `${API_BASE}/orders${query}`,
-            {
-                method:
-                    'GET',
+    if (ejercicio) params.set('ejercicio', ejercicio);
+    if (status !== 'all') params.set('status', status);
+    if (search.trim()) params.set('search', search.trim());
 
-                credentials:
-                    'include',
-            }
-        );
-
-    return parseResponse(
-        response
-    );
+    const response = await fetch(`${API_BASE}/orders?${params}`, {
+        method: 'GET',
+        credentials: 'include',
+    });
+    return parseResponse(response);
 }
 
 export async function getOrderDetail({

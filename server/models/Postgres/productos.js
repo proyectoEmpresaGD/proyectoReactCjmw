@@ -9,7 +9,10 @@
 import pg from 'pg';
 import dotenv from 'dotenv';
 import { ImagenModel } from './imagenes.js';
-import { hiddenCollections } from '../../config/catalogVisibility.js';
+import {
+  hiddenCollections,
+  normalizeCollectionName
+} from '../../config/catalogVisibility.js';
 
 dotenv.config();
 
@@ -209,19 +212,8 @@ export class ProductModel {
   /**
    * Normaliza el nombre de una colección para comparaciones internas.
    */
-  static normalizeCollectionName(
-    collection
-  ) {
-    return String(
-      collection ?? ''
-    )
-      .trim()
-      .normalize('NFD')
-      .replace(
-        /\p{Diacritic}/gu,
-        ''
-      )
-      .toUpperCase();
+  static normalizeCollectionName(collection) {
+    return normalizeCollectionName(collection);
   }
 
   /**
@@ -252,50 +244,43 @@ export class ProductModel {
   /**
    * Condición SQL para excluir colecciones ocultas.
    */
-  static getHiddenCollectionsClause(
-    column = '"coleccion"'
-  ) {
+  static getHiddenCollectionsClause(column = '"coleccion"') {
     if (
-      !Array.isArray(
-        hiddenCollections
-      ) ||
+      !Array.isArray(hiddenCollections) ||
       hiddenCollections.length === 0
     ) {
       return 'TRUE';
     }
 
-    const collections =
+    const collections = [...new Set(
       hiddenCollections
-        .map(
-          collection =>
-            this.normalizeCollectionName(
-              collection
-            )
-        )
+        .map(collection => this.normalizeCollectionName(collection))
         .filter(Boolean)
-        .map(
-          collection =>
-            `'${collection.replace(
-              /'/g,
-              "''"
-            )}'`
-        );
+    )].map(collection => `'${collection.replace(/'/g, "''")}'`);
 
-    if (
-      collections.length === 0
-    ) {
+    if (collections.length === 0) {
       return 'TRUE';
     }
 
     return `
-      UPPER(
-        unaccent(
-          TRIM(
-            COALESCE(${column}, '')
-          )
+    UPPER(
+      TRIM(
+        REGEXP_REPLACE(
+          unaccent(
+            REGEXP_REPLACE(
+              COALESCE(${column}, ''),
+              '[[:space:]]*[''´’‘\`ʼ＇][[:space:]]*',
+              '''',
+              'g'
+            )
+          ),
+          '[[:space:]]+',
+          ' ',
+          'g'
         )
-      ) NOT IN (${collections.join(', ')})
-    `;
+      )
+    ) NOT IN (${collections.join(', ')})
+  `;
   }
 
   /**

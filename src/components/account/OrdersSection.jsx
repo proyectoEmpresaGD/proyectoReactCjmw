@@ -1,6 +1,7 @@
 import {
     useEffect,
-    useMemo,
+    useRef,
+    useCallback,
     useState,
 } from 'react';
 
@@ -25,6 +26,9 @@ import {
 import {
     getOrders,
 } from '../../services/clientAreaClient';
+
+const ITEMS_PER_PAGE = 20;
+const SEARCH_DEBOUNCE_MS = 350;
 
 const ORDER_FILTERS = {
     all:
@@ -112,47 +116,6 @@ function getOrderKey(
         order.npedventa,
     ].join('-');
 }
-
-function orderMatchesSearch(
-    order,
-    searchTerm
-) {
-    if (
-        !searchTerm.trim()
-    ) {
-        return true;
-    }
-
-    const normalizedSearch =
-        searchTerm
-            .trim()
-            .toLowerCase();
-
-    const values = [
-        order.ejercicio,
-        order.canal,
-        order.codserpedventa,
-        order.npedventa,
-        order.razclien,
-        order.fecha,
-        order.importe,
-    ];
-
-    return values
-        .filter(Boolean)
-        .some(
-            (value) =>
-                String(
-                    value
-                )
-                    .toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    )
-        );
-}
-
-
 
 function SearchInput({
     value,
@@ -702,167 +665,105 @@ export default function OrdersSection() {
         setError,
     ] = useState('');
 
-    const [
-        availableYears,
-        setAvailableYears,
-    ] = useState([]);
+    const [availableYears, setAvailableYears] = useState([]);
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [offset, setOffset] = useState(0);
+    const [hasMore, setHasMore] = useState(false);
+    const [total, setTotal] = useState(0);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const loadingMoreRef = useRef(false);
+    const requestVersion = useRef(0);
 
     useEffect(() => {
-        let cancelled =
-            false;
-
-        async function loadYears() {
-            try {
-                const data =
-                    await getOrders();
-
-                if (
-                    cancelled
-                ) {
-                    return;
-                }
-
-                const years =
-                    new Set(
-                        (
-                            data.orders ??
-                            []
-                        )
-                            .map(
-                                (
-                                    order
-                                ) =>
-                                    order.ejercicio
-                            )
-                            .filter(
-                                Boolean
-                            )
-                    );
-
-                setAvailableYears(
-                    Array.from(
-                        years
-                    ).sort(
-                        (
-                            a,
-                            b
-                        ) =>
-                            Number(
-                                b
-                            ) -
-                            Number(
-                                a
-                            )
-                    )
-                );
-            } catch {
-                if (
-                    !cancelled
-                ) {
-                    setAvailableYears(
-                        []
-                    );
-                }
-            }
-        }
-
-        loadYears();
-
-        return () => {
-            cancelled =
-                true;
-        };
-    }, []);
+        const timeout = window.setTimeout(() => {
+            setDebouncedSearch(searchTerm.trim());
+        }, SEARCH_DEBOUNCE_MS);
+        return () => window.clearTimeout(timeout);
+    }, [searchTerm]);
 
     useEffect(() => {
-        let cancelled =
-            false;
+        let cancelled = false;
+        requestVersion.current += 1;
+        const version = requestVersion.current;
+        loadingMoreRef.current = false;
 
         async function loadOrders() {
+            setLoading(true);
+            setError('');
+            setOrders([]);
+            setOffset(0);
+            setHasMore(false);
+            setTotal(0);
             try {
-                setLoading(
-                    true
-                );
-
-                setError('');
-
-                const data =
-                    await getOrders(
-                        ejercicio ||
-                        undefined
-                    );
-
-                if (
-                    !cancelled
-                ) {
-                    setOrders(
-                        data.orders ??
-                        []
-                    );
-                }
+                const data = await getOrders({
+                    ejercicio: ejercicio || undefined,
+                    status: statusFilter,
+                    search: debouncedSearch,
+                    limit: ITEMS_PER_PAGE,
+                    offset: 0,
+                });
+                if (cancelled || version !== requestVersion.current) return;
+                const firstPage = Array.isArray(data?.orders) ? data.orders : [];
+                setOrders(firstPage);
+                setTotal(Number(data?.total) || 0);
+                setOffset(Number(data?.nextOffset) || firstPage.length);
+                setHasMore(data?.hasMore === true);
+                if (Array.isArray(data?.availableYears)) setAvailableYears(data.availableYears);
             } catch (err) {
-                if (
-                    !cancelled
-                ) {
-                    setOrders(
-                        []
-                    );
-
-                    setError(
-                        err.message ||
-                        'No se pudieron cargar los pedidos.'
-                    );
+                if (!cancelled && version === requestVersion.current) {
+                    setError(err.message || 'No se pudieron cargar los pedidos.');
                 }
             } finally {
-                if (
-                    !cancelled
-                ) {
-                    setLoading(
-                        false
-                    );
-                }
+                if (!cancelled && version === requestVersion.current) setLoading(false);
             }
         }
-
         loadOrders();
+        return () => { cancelled = true; };
+    }, [ejercicio, statusFilter, debouncedSearch]);
 
-        return () => {
-            cancelled =
-                true;
+    const loadMore = useCallback(async () => {
+        if (loading || loadingMoreRef.current || !hasMore) return;
+        const version = requestVersion.current;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        try {
+            const data = await getOrders({
+                ejercicio: ejercicio || undefined,
+                status: statusFilter,
+                search: debouncedSearch,
+                limit: ITEMS_PER_PAGE,
+                offset,
+            });
+            if (version !== requestVersion.current) return;
+            const batch = Array.isArray(data?.orders) ? data.orders : [];
+            setOrders(previous => {
+                const unique = new Map(previous.map(order => [getOrderKey(order), order]));
+                batch.forEach(order => unique.set(getOrderKey(order), order));
+                return [...unique.values()];
+            });
+            setTotal(Number(data?.total) || 0);
+            setOffset(Number(data?.nextOffset) || offset + batch.length);
+            setHasMore(data?.hasMore === true && batch.length > 0);
+        } catch (err) {
+            if (version === requestVersion.current) setError(err.message || 'No se pudieron cargar más pedidos.');
+        } finally {
+            if (version === requestVersion.current) setLoadingMore(false);
+            loadingMoreRef.current = false;
+        }
+    }, [ejercicio, statusFilter, debouncedSearch, offset, hasMore, loading]);
+
+    useEffect(() => {
+        if (loading || !hasMore) return undefined;
+        const handleScroll = () => {
+            const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+            if (remaining <= 300) loadMore();
         };
-    }, [
-        ejercicio,
-    ]);
+        window.addEventListener('scroll', handleScroll, { passive: true });
+        handleScroll();
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, [loading, hasMore, loadMore]);
 
-    const filteredOrders =
-        useMemo(() => {
-            return orders.filter(
-                (
-                    order
-                ) => {
-                    const matchesSearch =
-                        orderMatchesSearch(
-                            order,
-                            searchTerm
-                        );
-
-                    const matchesStatus =
-                        statusFilter ===
-                        ORDER_FILTERS.all ||
-                        order.estado ===
-                        statusFilter;
-
-                    return (
-                        matchesSearch &&
-                        matchesStatus
-                    );
-                }
-            );
-        }, [
-            orders,
-            searchTerm,
-            statusFilter,
-        ]);
+    const filteredOrders = orders;
 
     function handleViewOrder(
         order
@@ -954,11 +855,14 @@ export default function OrdersSection() {
                                     text-stone-400
                                 "
                             >
-                                {filteredOrders.length}{" "}
-                                {filteredOrders.length ===
-                                1
-                                    ? "pedido visible"
-                                    : "pedidos visibles"}
+                                {loading
+                                    ? "Consultando pedidos..."
+                                    : `${total} ${total === 1 ? "pedido" : "pedidos"} en total`}
+                                {!loading && total > 0 && (
+                                    <span className="text-stone-400">
+                                        {` · ${filteredOrders.length} ${filteredOrders.length === 1 ? "cargado" : "cargados"}`}
+                                    </span>
+                                )}
                             </p>
                         </div>
                     </div>
@@ -1164,6 +1068,12 @@ export default function OrdersSection() {
                         )}
                     </div>
                 )}
+
+            {!loading && orders.length > 0 && (
+                <div className="flex min-h-20 items-center justify-center border-t border-stone-100 text-xs text-stone-400">
+                    {loadingMore ? 'Cargando otros 20 pedidos...' : hasMore ? 'Sigue bajando para ver más pedidos' : 'Has llegado al final'}
+                </div>
+            )}
         </section>
     );
 }

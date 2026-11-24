@@ -4,3 +4,13 @@ export const hiddenCollections = Object.freeze([
     "FARMHOUSE",
     "PICNIC COLLECTION"
 ]);
+
+export function normalizeCollectionName(value) {
+    return String(value ?? '')
+        .replace(/\s*['´’‘`ʼ＇]\s*/gu, "'")
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .replace(/\s+/gu, ' ')
+        .trim()
+        .toUpperCase();
+}

@@ -745,19 +745,48 @@ export default function ColeccionPage() {
 
                     const data =
                         await response.json();
+                    console.log(
+                        "Colección buscada:",
+                        key
+                    );
+
+                    console.log(
+                        "Colecciones recibidas:",
+                        Object.keys(
+                            data?.collections || {}
+                        )
+                    );
+                    const collections =
+                        data?.collections &&
+                            typeof data.collections === "object"
+                            ? data.collections
+                            : {};
+
+                    const matchedCollectionEntry =
+                        Object.entries(
+                            collections
+                        ).find(
+                            ([collectionName]) =>
+                                normalizeColeccionName(
+                                    collectionName
+                                ) === key
+                        );
+
+                    const collectionImages =
+                        matchedCollectionEntry?.[1];
 
                     const list =
                         Array.isArray(
-                            data
-                                ?.collections?.[
-                            key
-                            ]
+                            collectionImages
                         )
-                            ? data.collections[
-                                key
-                            ].filter(
-                                Boolean
-                            )
+                            ? collectionImages
+                                .filter(Boolean)
+                                .map(
+                                    (image) =>
+                                        buildAbsoluteImageUrl(
+                                            image
+                                        )
+                                )
                             : [];
 
                     if (
@@ -1254,10 +1283,19 @@ export default function ColeccionPage() {
                             {heroImage ? (
                                 <img
                                     src={
-                                        heroImage
+                                        buildAbsoluteImageUrl(
+                                            heroImage
+                                        )
                                     }
                                     alt={`Ambiente ${coleccion}`}
                                     className="h-[520px] w-full object-cover"
+                                    onError={(event) => {
+                                        event.currentTarget.onerror =
+                                            null;
+
+                                        event.currentTarget.src =
+                                            "/img/default.webp";
+                                    }}
                                 />
                             ) : (
                                 <div className="h-[520px] w-full bg-gray-100 flex items-center justify-center text-gray-500">
@@ -1461,10 +1499,19 @@ export default function ColeccionPage() {
                                         {content.brochureImage ? (
                                             <img
                                                 src={
-                                                    content.brochureImage
+                                                    buildAbsoluteImageUrl(
+                                                        content.brochureImage
+                                                    )
                                                 }
                                                 alt={`Brochure ${coleccion}`}
                                                 className="w-full h-[520px] object-cover transition duration-700 group-hover:scale-[1.03]"
+                                                onError={(event) => {
+                                                    event.currentTarget.onerror =
+                                                        null;
+
+                                                    event.currentTarget.src =
+                                                        "/img/default.webp";
+                                                }}
                                             />
                                         ) : (
                                             <div className="w-full h-[520px] bg-gray-100 flex items-center justify-center text-gray-500">

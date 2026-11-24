@@ -412,42 +412,27 @@ export function createClientAreaController({ pool }) {
             }
         },
 
-        getOrders: async (
-            req,
-            res,
-            next
-        ) => {
+        getOrders: async (req, res, next) => {
             try {
-                const {
-                    ejercicio,
-                } = req.query;
-
-                const codclien =
-                    req.customer?.codclien ||
-                    req.user?.codclien;
-
+                const codclien = req.customer?.codclien || req.user?.codclien;
                 if (!codclien) {
-                    return res
-                        .status(401)
-                        .json({
-                            message:
-                                'Cliente no autenticado',
-                        });
+                    return res.status(401).json({ message: 'Cliente no autenticado' });
                 }
 
-                const orders =
-                    await model.getOrdersByCustomerCode({
-                        codclien,
-                        ejercicio,
-                    });
-
-                return res.json({
-                    orders,
+                const { ejercicio, status = 'all', search = '' } = req.query;
+                const limit = Math.min(20, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+                const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+                const data = await model.getOrdersByCustomerCode({
+                    codclien,
+                    ejercicio,
+                    status,
+                    search: String(search),
+                    limit,
+                    offset,
                 });
+                return res.json(data);
             } catch (error) {
-                return next(
-                    error
-                );
+                return next(error);
             }
         },
 

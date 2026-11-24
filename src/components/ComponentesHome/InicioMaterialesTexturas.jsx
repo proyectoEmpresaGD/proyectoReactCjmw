@@ -204,7 +204,7 @@ export default function HomeMaterialsTextures({
                                         className="
                                             aspect-square
                                             overflow-hidden
-                                            rounded-full
+                                            rounded-lg
                                             bg-white/10
                                         "
                                     >

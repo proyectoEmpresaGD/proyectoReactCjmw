@@ -41,6 +41,7 @@ import {
 import "tailwindcss/tailwind.css";
 
 import SearchBar from "./SearchBar";
+import "./headerProgressive.css";
 import { useMarca } from "./MarcaContext";
 import { useAuth } from "../context/AuthContext.jsx";
 import ModalMapa from "./ComponentesProductos/modalMapa.jsx";
@@ -222,7 +223,7 @@ const HeaderUserMenu = ({
             "
         >
             {/*Boton de login activarlo cuando este preparado para utilizarlo*/}
-            {/* <button
+            <button
                 type="button"
                 onClick={
                     onToggle
@@ -303,7 +304,7 @@ const HeaderUserMenu = ({
                         "
                     />
                 )}
-            </button> */}
+            </button>
 
             <AnimatePresence>
                 {open && (
@@ -1760,7 +1761,7 @@ export const Header = () => {
                     setShowDrawerLinks(
                         true
                     );
-                }, 500);
+                }, 45);
         } else {
             setShowDrawerLinks(
                 false
@@ -2104,6 +2105,10 @@ export const Header = () => {
                         link.key ===
                         "wallpaper";
 
+                    const isBrand =
+                        showBrandsDropdown &&
+                        Boolean(link.path && brandLogos[link.path]);
+
                     const isActive =
                         showProductsDropdown &&
                         (
@@ -2176,7 +2181,7 @@ export const Header = () => {
                             style={{
                                 transitionDelay:
                                     isVisible
-                                        ? `${index * 120}ms`
+                                        ? `${index * 32}ms`
                                         : "0ms",
                             }}
                             className={`
@@ -2184,6 +2189,7 @@ export const Header = () => {
                                 flex w-full
                                 items-center
                                 justify-between
+                                cjmw-nav__drawer-row
                                 rounded-2xl
                                 border
                                 px-4 py-4
@@ -2206,10 +2212,13 @@ export const Header = () => {
                                 }
                             `}
                         >
-                            <span className="font-medium text-slate-800">
-                                {
-                                    link.label
-                                }
+                            <span className={isBrand ? "cjmw-nav__brand-mark" : "cjmw-nav__drawer-label"}>
+                                {isBrand ? (
+                                    <>
+                                        <img src={brandLogos[link.path]} alt="" loading="lazy" />
+                                        <span className="sr-only">{link.label}</span>
+                                    </>
+                                ) : link.label}
                             </span>
 
                             <ArrowRight
@@ -2245,7 +2254,7 @@ export const Header = () => {
             </AnimatePresence>
 
             <header
-                className={`
+                className={`cjmw-nav
                 fixed
                 left-0
                 top-0
@@ -2271,7 +2280,7 @@ export const Header = () => {
             >
 
                 {/* HEADER PRINCIPAL */}
-                <div className="container mx-auto flex items-center justify-between px-4 py-2 lg:px-8">
+                <div className="cjmw-nav__bar container mx-auto flex items-center justify-between px-4 py-2 lg:px-8">
 
                     {/* LOGO / MOBILE MENU */}
                     <div className="flex items-center">
@@ -2299,7 +2308,7 @@ export const Header = () => {
 
                         <Link
                             to="/"
-                            className="flex items-center space-x-2 rounded-lg px-2 py-2 font-semibold text-gray-800 duration-150 hover:scale-110"
+                            className="cjmw-nav__home flex items-center space-x-2 rounded-lg px-2 py-2 font-semibold text-gray-800"
                         >
                             <img
                                 key={
@@ -2308,7 +2317,7 @@ export const Header = () => {
                                 src={
                                     logoSrc
                                 }
-                                className="h-9 lg:h-14 xl:h-14"
+                                className="cjmw-nav__logo h-9 lg:h-14 xl:h-14"
                                 alt="Logo"
                             />
                         </Link>
@@ -2316,7 +2325,7 @@ export const Header = () => {
 
 
                     {/* DESKTOP NAV */}
-                    <div className="hidden flex-grow items-center justify-center gap-2 lg:flex xl:gap-3">
+                    <nav aria-label={t("navigation", "Navegación principal")} className="cjmw-nav__links hidden flex-grow items-center justify-center gap-2 lg:flex xl:gap-3">
 
                         {/* MARCAS */}
                         <div
@@ -2333,6 +2342,7 @@ export const Header = () => {
                                     )
                                 }
                                 className={`
+                                    cjmw-nav__trigger
                                     flex items-center
                                     rounded-full
                                     px-2 py-2.5
@@ -2362,7 +2372,7 @@ export const Header = () => {
                         {/* COLECCIONES */}
                         <Link
                             to="/colecciones"
-                            className="flex items-center rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4"
+                            className="cjmw-nav__link flex items-center rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4"
                         >
                             {t(
                                 "collections",
@@ -2371,7 +2381,7 @@ export const Header = () => {
                         </Link>
 
 
-                        <Link to="/eventos" onClick={closeAllDropdowns} className="flex items-center rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4">{t("events")}</Link>
+                        <Link to="/eventos" onClick={closeAllDropdowns} className="cjmw-nav__link flex items-center rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4">{t("events")}</Link>
                         {/* PRODUCTOS */}
                         <div
                             ref={
@@ -2387,6 +2397,7 @@ export const Header = () => {
                                     )
                                 }
                                 className={`
+                                    cjmw-nav__trigger
                                     flex items-center
                                     rounded-full
                                     px-2 py-2.5
@@ -2419,7 +2430,7 @@ export const Header = () => {
                             onClick={
                                 openStoreLocator
                             }
-                            className="rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4"
+                            className="cjmw-nav__link rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4"
                         >
                             {t(
                                 "storeLocations",
@@ -2432,7 +2443,7 @@ export const Header = () => {
                         {isAuthenticated && (
                             <Link
                                 to="/confeccion"
-                                className="rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4"
+                                className="cjmw-nav__link rounded-full px-2 py-2.5 font-semibold text-gray-800 transition hover:bg-gray-200 hover:text-gray-900 xl:px-4"
                             >
                                 {t(
                                     "tailoring"
@@ -2456,6 +2467,7 @@ export const Header = () => {
                                     )
                                 }
                                 className={`
+                                    cjmw-nav__trigger
                                     flex items-center
                                     rounded-full
                                     px-2 py-2.5
@@ -2480,11 +2492,11 @@ export const Header = () => {
                                 )}
                             </button>
                         </div>
-                    </div>
+                    </nav>
 
 
                     {/* ICONOS DERECHA */}
-                    <div className="flex items-center space-x-2 xl:space-x-4">
+                    <div className="cjmw-nav__actions flex items-center space-x-2 xl:space-x-4">
 
                         {/* FILTROS */}
                         {/* <div className="group relative">
@@ -2575,12 +2587,7 @@ export const Header = () => {
                                     "search",
                                     "Buscar"
                                 )}
-                                className="
-            text-gray-800
-            transition
-            hover:text-stone-500
-            focus:outline-none
-        "
+                                className="cjmw-nav__icon-button text-gray-800 transition hover:text-stone-500 focus:outline-none"
                             >
                                 <Search className="h-6 w-6" />
                             </button>
@@ -2602,7 +2609,7 @@ export const Header = () => {
                                             "language"
                                         )
                                     }
-                                    className="text-gray-800 transition hover:text-[#26659E] focus:outline-none focus-visible:text-[#26659E]"
+                                    className="cjmw-nav__icon-button text-gray-800 transition hover:text-stone-500 focus:outline-none"
                                     aria-label={t(
                                         "changeLanguage",
                                         "Cambiar idioma"
@@ -2676,7 +2683,9 @@ export const Header = () => {
 
                 {/* OVERLAY DESKTOP */}
                 <div
-                    className={`
+                    onClick={closeAllDropdowns}
+                    data-open={Boolean(activeDesktopPanel)}
+                    className={`cjmw-nav__scrim
                         pointer-events-none
                         fixed inset-0
                         top-[84px]
@@ -2695,10 +2704,10 @@ export const Header = () => {
 
                 {/* DRAWER PRINCIPAL DESKTOP */}
                 <aside
-                    ref={
-                        desktopDrawerRef
-                    }
-                    className={`
+                    ref={desktopDrawerRef}
+                    data-open={Boolean(activeDesktopPanel)}
+                    aria-hidden={!activeDesktopPanel}
+                    className={`cjmw-nav__primary-panel
                         fixed
                         left-0
                         top-[84px]
@@ -2726,25 +2735,25 @@ export const Header = () => {
                         }
                     `}
                 >
-                    <div className="flex min-h-full flex-col px-6 py-8">
+                    <div className="cjmw-nav__primary-inner flex min-h-full flex-col px-6 py-8">
 
                         <div className="mb-8 flex items-start justify-between gap-4">
 
                             <div>
-                                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+                                <p className="cjmw-nav__eyebrow text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
                                     {t(
                                         "navigation"
                                     )}
                                 </p>
 
-                                <h2 className="mt-3 text-3xl font-semibold text-slate-900">
+                                <h2 className="cjmw-nav__panel-title mt-3 text-3xl font-semibold text-slate-900">
                                     {
                                         activeDesktopPanel
                                             ?.title
                                     }
                                 </h2>
 
-                                <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
+                                <p className="cjmw-nav__panel-description mt-3 max-w-sm text-sm leading-6 text-slate-600">
                                     {
                                         activeDesktopPanel
                                             ?.description
@@ -2825,7 +2834,8 @@ export const Header = () => {
 
                 {/* TELAS DESKTOP */}
                 <aside
-                    className={`
+                    data-open={Boolean(showProductsDropdown && showFabricLayer)}
+                    className={`cjmw-nav__secondary-panel
                         fixed
                         left-1/4
                         top-[84px]
@@ -2856,7 +2866,7 @@ export const Header = () => {
                         )
                     }
                 >
-                    <div className="flex min-h-full flex-col px-8 py-9">
+                    <div className="cjmw-nav__secondary-inner flex min-h-full flex-col px-8 py-9">
 
                         <div className="mb-9 flex items-start justify-between gap-5">
                             <div>
@@ -2996,7 +3006,8 @@ export const Header = () => {
 
                 {/* WALLPAPERS DESKTOP */}
                 <aside
-                    className={`
+                    data-open={Boolean(showProductsDropdown && showWallpaperLayer)}
+                    className={`cjmw-nav__secondary-panel
                         fixed
                         left-1/4
                         top-[84px]
@@ -3027,7 +3038,7 @@ export const Header = () => {
                         )
                     }
                 >
-                    <div className="flex min-h-full flex-col px-8 py-9">
+                    <div className="cjmw-nav__secondary-inner flex min-h-full flex-col px-8 py-9">
 
                         <div className="mb-9 flex items-start justify-between gap-5">
                             <div>
@@ -3156,10 +3167,8 @@ export const Header = () => {
                     MOBILE MENU
                     ───────────────────────────── */}
                 <div
-                    ref={
-                        mobileMenuRef
-                    }
-                    className={`
+                    ref={mobileMenuRef}
+                    className={`cjmw-nav__mobile
                         fixed
                         left-0
                         top-0
@@ -3179,7 +3188,7 @@ export const Header = () => {
                 >
 
                     {/* MENÚ PRINCIPAL MOBILE */}
-                    <div className="h-full overflow-y-auto bg-white px-6 py-4">
+                    <div className="cjmw-nav__mobile-main h-full overflow-y-auto bg-white px-6 py-4">
 
                         <div className="mb-6 flex items-center justify-between">
 
@@ -3215,7 +3224,7 @@ export const Header = () => {
 
                         {/* MARCAS MOBILE */}
                         <div
-                            className={`
+                            className={`cjmw-nav__mobile-layer
         absolute
         inset-0
         z-10
@@ -3275,7 +3284,7 @@ export const Header = () => {
 
 
                                 {/* MARCAS */}
-                                <div className="space-y-3">
+                                <div className="cjmw-nav__mobile-choices space-y-3">
                                     {brandsLinks.map((link) => (
                                         <button
                                             key={link.key}
@@ -3301,8 +3310,9 @@ export const Header = () => {
                         hover:shadow-sm
                     "
                                         >
-                                            <span className="font-medium text-slate-800">
-                                                {link.label}
+                                            <span className="cjmw-nav__brand-mark">
+                                                <img src={brandLogos[link.path]} alt="" loading="lazy" />
+                                                <span className="sr-only">{link.label}</span>
                                             </span>
 
                                             <ArrowRight className="h-4 w-4 text-slate-400" />
@@ -3314,7 +3324,7 @@ export const Header = () => {
 
 
                         {/* MARCAS MOBILE */}
-                        <div className="border-b border-stone-200 py-4">
+                        <div className="cjmw-nav__mobile-link border-b border-stone-200 py-4">
                             <button
                                 type="button"
                                 onClick={openMobileBrands}
@@ -3330,7 +3340,7 @@ export const Header = () => {
 
 
                         {/* COLECCIONES MOBILE */}
-                        <div className="border-b border-stone-200 py-4">
+                        <div className="cjmw-nav__mobile-link border-b border-stone-200 py-4">
                             <button
                                 type="button"
                                 onClick={() =>
@@ -3348,11 +3358,11 @@ export const Header = () => {
                         </div>
 
 
-                        <div className="border-b border-stone-200 py-4">
+                        <div className="cjmw-nav__mobile-link border-b border-stone-200 py-4">
                             <Link to="/eventos" onClick={closeMobileMenu} className="block w-full text-left font-semibold text-gray-800">{t("events")}</Link>
                         </div>
                         {/* PRODUCTOS MOBILE */}
-                        <div className="border-b border-stone-200 py-4">
+                        <div className="cjmw-nav__mobile-link border-b border-stone-200 py-4">
                             <button
                                 type="button"
                                 onClick={
@@ -3372,7 +3382,7 @@ export const Header = () => {
 
 
                         {/* EMPRESA MOBILE */}
-                        <div className="border-b border-stone-200 py-4">
+                        <div className="cjmw-nav__mobile-link border-b border-stone-200 py-4">
                             <button
                                 type="button"
                                 onClick={openMobileCompany}
@@ -3388,7 +3398,7 @@ export const Header = () => {
 
                         {/* EMPRESA MOBILE */}
                         <div
-                            className={`
+                            className={`cjmw-nav__mobile-layer
         absolute
         inset-0
         z-10
@@ -3448,7 +3458,7 @@ export const Header = () => {
 
 
                                 {/* ENLACES EMPRESA */}
-                                <div className="space-y-3">
+                                <div className="cjmw-nav__mobile-choices space-y-3">
                                     {companyLinks.map((link) => (
                                         <button
                                             key={link.key}
@@ -3511,7 +3521,7 @@ export const Header = () => {
 
 
                         {/* PUNTOS DE VENTA MOBILE */}
-                        <div className="border-b border-stone-200 py-4">
+                        <div className="cjmw-nav__mobile-link border-b border-stone-200 py-4">
                             <button
                                 type="button"
                                 onClick={
@@ -3585,7 +3595,7 @@ export const Header = () => {
 
                     {/* PANEL PRODUCTOS MOBILE */}
                     <div
-                        className={`
+                        className={`cjmw-nav__mobile-layer
                             absolute
                             inset-0
                             z-10
@@ -3659,7 +3669,7 @@ export const Header = () => {
                             </div>
 
 
-                            <div className="space-y-3">
+                            <div className="cjmw-nav__mobile-choices space-y-3">
                                 {productLinks.map(
                                     (
                                         link
@@ -3740,7 +3750,7 @@ export const Header = () => {
 
                     {/* WALLPAPERS MOBILE */}
                     <div
-                        className={`
+                        className={`cjmw-nav__mobile-layer
                             absolute
                             inset-0
                             z-20
@@ -3893,7 +3903,7 @@ export const Header = () => {
 
                     {/* TELAS MOBILE */}
                     <div
-                        className={`
+                        className={`cjmw-nav__mobile-layer
                             absolute
                             inset-0
                             z-20
