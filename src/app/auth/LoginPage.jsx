@@ -35,6 +35,11 @@ export default function LoginPage() {
         searchParams,
     ] = useSearchParams();
 
+    const registrationRequest = searchParams.get("registrationRequest");
+    const registrationRedirect = registrationRequest && /^[1-9][0-9]{0,18}$/.test(registrationRequest)
+        ? "/admin/solicitudes?requestId=" + encodeURIComponent(registrationRequest)
+        : null;
+
     const verified =
         searchParams.get(
             "verified"
@@ -95,7 +100,7 @@ export default function LoginPage() {
     ) {
         return (
             <Navigate
-                to="/mis-datos"
+                to={registrationRedirect || "/mis-datos"}
                 replace
             />
         );
@@ -169,6 +174,7 @@ export default function LoginPage() {
                         "
                     >
                         <LoginForm
+                            registrationRedirect={registrationRedirect}
                             verificationStatus={
                                 verificationStatus
                             }

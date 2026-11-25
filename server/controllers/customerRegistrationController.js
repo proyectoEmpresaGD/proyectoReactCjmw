@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getRegistrationFrontendUrl } from '../services/customerRegistrationEmail.js';
 
 export class CustomerRegistrationController {
     constructor({
@@ -100,6 +101,8 @@ export class CustomerRegistrationController {
                 codclien: normalizedCodclien,
             });
 
+            await this.deliverRegistrationEmail(createdRequest.id, 'review');
+
             return res.status(201).json({
                 ok: true,
                 message: 'Solicitud registrada correctamente. Queda pendiente de revisión por un administrador.',
@@ -114,7 +117,14 @@ export class CustomerRegistrationController {
                 },
             });
         } catch (error) {
-            console.error('customerRegistrationController.registerRequest', error);
+            if (error.message === 'REQUEST_ALREADY_EXISTS' || error.code === '23505') {
+                return res.status(409).json({
+                    ok: false,
+                    message: 'Ya existe una solicitud registrada con ese correo.',
+                });
+            }
+
+            console.error('customerRegistrationController.registerRequest', error.code);
 
             return res.status(500).json({
                 ok: false,
@@ -147,12 +157,85 @@ export class CustomerRegistrationController {
         }
     };
 
+    adminGetRequest = async (req, res) => {
+        const requestId = this.parseRequestId(req.params.requestId);
+        if (!requestId) {
+            return res.status(400).json({ ok: false, message: 'Solicitud no válida.' });
+        }
+
+        try {
+            const [request] = await this.customerRegistrationModel.listRequests({
+                requestId, status: null, limit: 1,
+            });
+            if (!request) {
+                return res.status(404).json({ ok: false, message: 'La solicitud no existe.' });
+            }
+            return res.json({ ok: true, data: request });
+        } catch (error) {
+            console.error('customerRegistration.adminGetRequest', error.code);
+            return res.status(500).json({ ok: false, message: 'No se pudo cargar la solicitud.' });
+        }
+    };
+
+    adminRetryEmail = async (req, res) => {
+        const requestId = this.parseRequestId(req.params.requestId);
+        const { kind } = req.params;
+        if (!requestId || !['review', 'activation'].includes(kind)) {
+            return res.status(400).json({ ok: false, message: 'El envío solicitado no es válido.' });
+        }
+
+        const delivery = await this.deliverRegistrationEmail(requestId, kind);
+        const messages = {
+            sent: 'Correo enviado.',
+            pending: 'El correo sigue pendiente. Puedes reintentar el envío desde el panel.',
+            skipped: 'El correo ya no está pendiente o se está enviando.',
+        };
+        return res.json({ ok: true, message: messages[delivery], data: { delivery } });
+    };
+
+    async deliverRegistrationEmail(requestId, kind) {
+        let delivery;
+        let sent = false;
+        try {
+            delivery = await this.customerRegistrationModel.claimRegistrationEmail(requestId, kind);
+            if (!delivery) return 'skipped';
+
+            if (kind === 'review') {
+                await this.emailService.sendRegistrationReviewEmail(delivery);
+            } else {
+                if (!this.isValidEmail(delivery.account_email ?? '')) {
+                    throw new Error('El destinatario de activación no es válido.');
+                }
+                await this.emailService.sendCustomerVerificationEmail({
+                    to: delivery.account_email,
+                    firstName: delivery.first_name,
+                    verificationUrl: this.buildVerificationUrl(delivery.email_verification_token),
+                });
+            }
+            sent = true;
+        } catch (error) {
+            console.error('customerRegistration.email', { requestId, kind, code: error.code || error.name });
+        }
+
+        if (delivery) {
+            try {
+                await this.customerRegistrationModel.finishRegistrationEmail({
+                    requestId, kind, claim: delivery.claim, sent,
+                });
+            } catch (error) {
+                console.error('customerRegistration.emailStatus', { requestId, kind, code: error.code || error.name });
+            }
+        }
+
+        return sent ? 'sent' : 'pending';
+    }
+
     adminApproveRequest = async (req, res) => {
         try {
-            const requestId = Number(req.params?.requestId);
+            const requestId = this.parseRequestId(req.params?.requestId);
             const reviewedBy = this.resolveAdminIdentity(req);
 
-            if (!Number.isInteger(requestId) || requestId <= 0) {
+            if (!requestId) {
                 return res.status(400).json({
                     ok: false,
                     message: 'El identificador de la solicitud no es válido.',
@@ -162,30 +245,19 @@ export class CustomerRegistrationController {
             const approvalResult = await this.customerRegistrationModel.createApprovedAccountFromRequest({
                 requestId,
                 reviewedBy,
+                verificationToken: crypto.randomBytes(32).toString('hex'),
             });
 
-            const verificationToken = crypto.randomBytes(32).toString('hex');
-
-            await this.customerRegistrationModel.saveEmailVerificationToken({
-                accountId: approvalResult.account.id,
-                token: verificationToken,
-            });
-
-            const verificationUrl = this.buildVerificationUrl(req, verificationToken);
-
-            if (this.emailService?.sendCustomerVerificationEmail) {
-                await this.emailService.sendCustomerVerificationEmail({
-                    to: approvalResult.account.email,
-                    firstName: approvalResult.request.first_name,
-                    verificationUrl,
-                });
-            }
+            const delivery = await this.deliverRegistrationEmail(requestId, 'activation');
 
             return res.status(200).json({
                 ok: true,
-                message: 'Solicitud aprobada correctamente. Se ha enviado el correo de verificación.',
+                message: delivery === 'sent'
+                    ? 'Solicitud aprobada. Se ha enviado el correo de activación.'
+                    : 'Solicitud aprobada. Comprueba el estado del correo de activación en el panel.',
                 data: {
                     request: approvalResult.request,
+                    delivery,
                     account: {
                         id: approvalResult.account.id,
                         email: approvalResult.account.email,
@@ -196,8 +268,6 @@ export class CustomerRegistrationController {
                 },
             });
         } catch (error) {
-            console.error('customerRegistrationController.adminApproveRequest', error);
-
             if (error.message === 'REQUEST_NOT_FOUND') {
                 return res.status(404).json({
                     ok: false,
@@ -212,13 +282,14 @@ export class CustomerRegistrationController {
                 });
             }
 
-            if (error.message === 'ACCOUNT_ALREADY_EXISTS') {
+            if (error.message === 'ACCOUNT_ALREADY_EXISTS' || error.code === '23505') {
                 return res.status(409).json({
                     ok: false,
                     message: 'Ya existe una cuenta con ese correo.',
                 });
             }
 
+            console.error('customerRegistrationController.adminApproveRequest', error.code || error.name);
             return res.status(500).json({
                 ok: false,
                 message: 'No se pudo aprobar la solicitud.',
@@ -228,11 +299,11 @@ export class CustomerRegistrationController {
 
     adminDenyRequest = async (req, res) => {
         try {
-            const requestId = Number(req.params?.requestId);
+            const requestId = this.parseRequestId(req.params?.requestId);
             const { denialReason } = req.body ?? {};
             const reviewedBy = this.resolveAdminIdentity(req);
 
-            if (!Number.isInteger(requestId) || requestId <= 0) {
+            if (!requestId) {
                 return res.status(400).json({
                     ok: false,
                     message: 'El identificador de la solicitud no es válido.',
@@ -267,32 +338,27 @@ export class CustomerRegistrationController {
         }
     };
 
-    async verifyEmail(req, res, next) {
-        const frontendUrl =
-            process.env.FRONTEND_URL?.trim() ||
-            'http://localhost:5173';
-
-        const successUrl = `${frontendUrl}/#/login?verified=1`;
-        const errorUrl = `${frontendUrl}/#/login?verified=0`;
-
+    async verifyEmail(req, res) {
+        let verified = false;
         try {
-            const token = req.query?.token?.trim();
-
-            console.log('TOKEN RECIBIDO:', token);
-
-            if (!token) {
-                console.log('No llega token');
-                return res.redirect(302, errorUrl);
+            const token = req.query?.token;
+            if (typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)) {
+                const result = await this.customerRegistrationModel.verifyEmailByToken(token);
+                verified = Boolean(result);
             }
-
-            const result = await this.customerRegistrationModel.verifyEmailByToken(token);
-            console.log('RESULTADO VERIFY:', result);
-
-            return res.redirect(302, successUrl);
         } catch (error) {
-            console.error('ERROR VERIFY EMAIL:', error);
-            return res.redirect(302, errorUrl);
+            console.error('customerRegistration.verifyEmail', error.code);
         }
+        res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        if (req.get('accept') === 'application/json') {
+            return verified
+                ? res.json({ ok: true, message: 'Cuenta verificada correctamente.' })
+                : res.status(400).json({ ok: false, message: 'El enlace de verificación no es válido.' });
+        }
+
+        const frontendUrl = getRegistrationFrontendUrl();
+        frontendUrl.hash = verified ? '/login?verified=1' : '/login?verified=0';
+        return res.redirect(302, frontendUrl.href);
     }
 
     validateRegisterPayload({
@@ -353,15 +419,29 @@ export class CustomerRegistrationController {
         return errors;
     }
 
-    buildVerificationUrl(req, token) {
-        const configuredBaseUrl = process.env.CUSTOMER_VERIFY_EMAIL_URL?.trim();
-
-        if (configuredBaseUrl) {
-            const separator = configuredBaseUrl.includes('?') ? '&' : '?';
-            return `${configuredBaseUrl}${separator}token=${encodeURIComponent(token)}`;
+    buildVerificationUrl(token) {
+        const configuredUrl = process.env.CUSTOMER_VERIFY_EMAIL_URL?.trim();
+        const apiBase = process.env.BACKEND_URL?.trim() || process.env.PUBLIC_API_BASE?.trim()
+            || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+            || (process.env.NODE_ENV !== 'production' && `http://localhost:${process.env.PORT || 1234}`);
+        const url = configuredUrl
+            ? new URL(configuredUrl)
+            : new URL('/api/customer-registration/verify-email', apiBase || undefined);
+        if (url.hash.startsWith('#/')) {
+            const hashRoute = new URL(url.hash.slice(1), url.origin);
+            hashRoute.searchParams.set('token', token);
+            url.hash = hashRoute.pathname + hashRoute.search;
+        } else {
+            url.searchParams.set('token', token);
         }
+        return url.href;
+    }
 
-        return `${req.protocol}://${req.get('host')}/api/customer-registration/verify-email?token=${encodeURIComponent(token)}`;
+    parseRequestId(value) {
+        if (!/^[1-9][0-9]{0,18}$/.test(value) || BigInt(value) > 9223372036854775807n) {
+            return null;
+        }
+        return value;
     }
 
     resolveAdminIdentity(req) {
@@ -392,6 +472,6 @@ export class CustomerRegistrationController {
     }
 
     isValidEmail(email) {
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        return email.length <= 254 && /^[^\s@(),:;<>\[\]"\\]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email);
     }
 }

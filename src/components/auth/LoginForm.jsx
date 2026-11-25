@@ -33,6 +33,7 @@ const initialForm = {
 
 
 export default function LoginForm({
+    registrationRedirect,
     verificationStatus,
     verificationSuccessValue,
     verificationErrorValue,
@@ -130,6 +131,7 @@ export default function LoginForm({
             });
 
             const redirectTo =
+                registrationRedirect ||
                 location.state?.from
                     ?.pathname ||
                 "/mis-datos";

@@ -68,6 +68,7 @@ export async function verifyEmail(token) {
     `${CUSTOMER_REGISTRATION_API_BASE}/verify-email?token=${encodeURIComponent(token)}`,
     {
       credentials: 'include',
+      headers: { Accept: 'application/json' },
     }
   );
 
@@ -104,7 +105,7 @@ export async function getMe() {
   return parseResponse(response);
 }
 
-export async function getAdminRequests({ status = 'pending', limit = 50, offset = 0 } = {}) {
+export async function getAdminRequests({ status = 'pending', limit = 50, offset = 0, signal } = {}) {
   const params = new URLSearchParams();
 
   if (status) {
@@ -118,9 +119,27 @@ export async function getAdminRequests({ status = 'pending', limit = 50, offset 
     `${CUSTOMER_REGISTRATION_API_BASE}/admin/requests?${params.toString()}`,
     {
       credentials: 'include',
+      signal,
     }
   );
 
+  return parseResponse(response);
+}
+
+export async function getAdminRequest(requestId, signal) {
+  const response = await fetch(
+    CUSTOMER_REGISTRATION_API_BASE + '/admin/requests/' + encodeURIComponent(requestId),
+    { credentials: 'include', signal }
+  );
+  return parseResponse(response);
+}
+
+export async function retryAdminRegistrationEmail(requestId, kind) {
+  const response = await fetch(
+    CUSTOMER_REGISTRATION_API_BASE + '/admin/requests/' + encodeURIComponent(requestId)
+      + '/email/' + encodeURIComponent(kind) + '/retry',
+    { method: 'POST', credentials: 'include' }
+  );
   return parseResponse(response);
 }
 
@@ -159,6 +178,8 @@ export const authClient = {
   logout,
   getMe,
   getAdminRequests,
+  getAdminRequest,
+  retryAdminRegistrationEmail,
   approveAdminRequest,
   denyAdminRequest,
 };

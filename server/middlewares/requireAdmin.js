@@ -1,7 +1,5 @@
 export function requireAdmin(req, res, next) {
     try {
-        console.log('REQ.USER ADMIN CHECK =>', req.user);
-
         if (!req.user) {
             return res.status(401).json({
                 ok: false,

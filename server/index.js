@@ -21,6 +21,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createClientAreaRouter } from './routes/clientAreas.js';
 import cookieParser from 'cookie-parser';
 import { createCustomerRegistrationRoutes } from './routes/customerRegistrationRoutes.js';
+import { buildRegistrationReviewEmail, escapeHtml } from './services/customerRegistrationEmail.js';
 import { createMapsRouter } from './routes/maps.js';
 import { requireAuth } from './middlewares/authMiddleware.js';
 import { requireAdmin } from './middlewares/requireAdmin.js';
@@ -340,12 +341,23 @@ app.use(
     requireAuth,
     requireAdmin,
     emailService: {
+      async sendRegistrationReviewEmail(request) {
+        await infoTransporter.sendMail({
+          ...buildRegistrationReviewEmail(request),
+          from: `"CJMW WEB" <${process.env.INFO_EMAIL}>`,
+          to: 'david@cjmw.eu',
+          disableFileAccess: true,
+          disableUrlAccess: true,
+        });
+      },
       async sendCustomerVerificationEmail({ to, firstName, verificationUrl }) {
-        const customerName = firstName?.trim() || 'cliente';
+        const customerName = escapeHtml(firstName?.trim() || 'cliente');
 
         await infoTransporter.sendMail({
           from: `"CJMW WEB" <${process.env.INFO_EMAIL}>`,
-          to,
+          to: { address: to, name: '' },
+          disableFileAccess: true,
+          disableUrlAccess: true,
           subject: 'Activa tu cuenta de cliente',
           html: `
       <div style="margin:0; padding:0; background-color:#f5f5f4;">
@@ -382,7 +394,7 @@ app.use(
                       <tr>
                         <td align="center" style="border-radius:12px; background-color:#1c1917;">
                           <a
-                            href="${verificationUrl}"
+                            href="${escapeHtml(verificationUrl)}"
                             target="_blank"
                             rel="noopener noreferrer"
                             style="display:inline-block; padding:14px 24px; font-family:Arial, Helvetica, sans-serif; font-size:15px; font-weight:700; color:#ffffff; text-decoration:none;"

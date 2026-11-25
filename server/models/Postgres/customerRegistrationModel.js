@@ -1,45 +1,19 @@
+const registrationEmailColumns = {
+    review: {
+        pendingColumn: 'review_email_pending',
+        claimedColumn: 'review_email_claimed_at',
+        requestStatus: 'pending',
+    },
+    activation: {
+        pendingColumn: 'activation_email_pending',
+        claimedColumn: 'activation_email_claimed_at',
+        requestStatus: 'approved',
+    },
+};
+
 export class CustomerRegistrationModel {
     constructor({ pool }) {
         this.pool = pool;
-    }
-
-    async findRequestById(id) {
-        const { rows } = await this.pool.query(
-            `
-        SELECT
-          id,
-          email,
-          first_name,
-          last_name,
-          password_hash,
-          phone,
-          mobile_phone,
-          street_address,
-          address_line_2,
-          city,
-          state_province,
-          postcode,
-          country,
-          codclien,
-          status,
-          email_verified,
-          email_verification_token,
-          email_verification_sent_at,
-          email_verified_at,
-          reviewed_at,
-          reviewed_by,
-          denial_reason,
-          approved_account_id,
-          created_at,
-          updated_at
-        FROM customer_registration_requests
-        WHERE id = $1
-        LIMIT 1;
-      `,
-            [id]
-        );
-
-        return rows[0] ?? null;
     }
 
     async findRequestByEmail(email) {
@@ -52,7 +26,6 @@ export class CustomerRegistrationModel {
           email,
           first_name,
           last_name,
-          password_hash,
           phone,
           mobile_phone,
           street_address,
@@ -64,7 +37,6 @@ export class CustomerRegistrationModel {
           codclien,
           status,
           email_verified,
-          email_verification_token,
           email_verification_sent_at,
           email_verified_at,
           reviewed_at,
@@ -133,78 +105,98 @@ export class CustomerRegistrationModel {
         const normalizedEmail = this.normalizeEmail(email);
         const normalizedCodclien = this.normalizeCustomerCode(codclien);
 
-        const { rows } = await this.pool.query(
-            `
-        INSERT INTO customer_registration_requests (
-          email,
-          first_name,
-          last_name,
-          password_hash,
-          phone,
-          mobile_phone,
-          street_address,
-          address_line_2,
-          city,
-          state_province,
-          postcode,
-          country,
-          codclien,
-          status,
-          email_verified,
-          created_at,
-          updated_at
-        )
-        VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-          'pending',
-          FALSE,
-          NOW(),
-          NOW()
-        )
-        RETURNING
-          id,
-          email,
-          first_name,
-          last_name,
-          phone,
-          mobile_phone,
-          street_address,
-          address_line_2,
-          city,
-          state_province,
-          postcode,
-          country,
-          codclien,
-          status,
-          email_verified,
-          reviewed_at,
-          reviewed_by,
-          denial_reason,
-          approved_account_id,
-          created_at,
-          updated_at;
-      `,
-            [
-                normalizedEmail,
-                firstName?.trim(),
-                lastName?.trim(),
-                passwordHash,
-                this.cleanNullable(phone),
-                this.cleanNullable(mobilePhone),
-                this.cleanNullable(streetAddress),
-                this.cleanNullable(addressLine2),
-                this.cleanNullable(city),
-                this.cleanNullable(stateProvince),
-                this.cleanNullable(postcode),
-                this.cleanNullable(country),
-                normalizedCodclien,
-            ]
-        );
+        const client = await this.pool.connect();
 
-        return rows[0];
+        try {
+            await client.query('BEGIN');
+            await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 31415)', [normalizedEmail]);
+            const existing = await client.query(
+                'SELECT 1 FROM customer_registration_requests WHERE LOWER(email) = $1 LIMIT 1',
+                [normalizedEmail]
+            );
+            if (existing.rows.length) throw new Error('REQUEST_ALREADY_EXISTS');
+
+            const { rows } = await client.query(
+                `
+            INSERT INTO customer_registration_requests (
+              email,
+              first_name,
+              last_name,
+              password_hash,
+              phone,
+              mobile_phone,
+              street_address,
+              address_line_2,
+              city,
+              state_province,
+              postcode,
+              country,
+              codclien,
+              status,
+              email_verified,
+              review_email_pending,
+              created_at,
+              updated_at
+            )
+            VALUES (
+              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+              'pending',
+              FALSE,
+              TRUE,
+              NOW(),
+              NOW()
+            )
+            RETURNING
+              id,
+              email,
+              first_name,
+              last_name,
+              phone,
+              mobile_phone,
+              street_address,
+              address_line_2,
+              city,
+              state_province,
+              postcode,
+              country,
+              codclien,
+              status,
+              email_verified,
+              reviewed_at,
+              reviewed_by,
+              denial_reason,
+              approved_account_id,
+              created_at,
+              updated_at;
+          `,
+                [
+                    normalizedEmail,
+                    firstName?.trim(),
+                    lastName?.trim(),
+                    passwordHash,
+                    this.cleanNullable(phone),
+                    this.cleanNullable(mobilePhone),
+                    this.cleanNullable(streetAddress),
+                    this.cleanNullable(addressLine2),
+                    this.cleanNullable(city),
+                    this.cleanNullable(stateProvince),
+                    this.cleanNullable(postcode),
+                    this.cleanNullable(country),
+                    normalizedCodclien,
+                ]
+            );
+
+            await client.query('COMMIT');
+            return rows[0];
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
     }
 
-    async listRequests({ status = 'pending', limit = 50, offset = 0 } = {}) {
+    async listRequests({ requestId = null, status = 'pending', limit = 50, offset = 0 } = {}) {
         const parsedLimit = Number(limit);
         const parsedOffset = Number(offset);
 
@@ -232,14 +224,20 @@ export class CustomerRegistrationModel {
           reviewed_by,
           denial_reason,
           approved_account_id,
+          review_email_pending,
+          (activation_email_pending AND EXISTS (
+            SELECT 1 FROM customer_accounts
+            WHERE id = approved_account_id AND NOT email_verified
+          )) AS activation_email_pending,
           created_at,
           updated_at
         FROM customer_registration_requests
-        WHERE ($1::text IS NULL OR status = $1)
+        WHERE ($4::bigint IS NULL OR id = $4)
+          AND ($1::text IS NULL OR status = $1)
         ORDER BY created_at DESC
         LIMIT $2 OFFSET $3;
       `,
-            [status ?? null, parsedLimit, parsedOffset]
+            [status ?? null, parsedLimit, parsedOffset, requestId]
         );
 
         return rows;
@@ -248,6 +246,7 @@ export class CustomerRegistrationModel {
     async createApprovedAccountFromRequest({
         requestId,
         reviewedBy,
+        verificationToken,
     }) {
         const client = await this.pool.connect();
 
@@ -300,6 +299,7 @@ export class CustomerRegistrationModel {
             status,
             is_active,
             email_verified,
+            email_verification_token,
             approved_at,
             approved_by,
             created_at,
@@ -311,6 +311,7 @@ export class CustomerRegistrationModel {
             'approved',
             TRUE,
             FALSE,
+            $4,
             NOW(),
             $3,
             NOW(),
@@ -327,7 +328,7 @@ export class CustomerRegistrationModel {
             created_at,
             updated_at;
         `,
-                [request.email, request.password_hash, this.cleanNullable(reviewedBy)]
+                [request.email, request.password_hash, this.cleanNullable(reviewedBy), verificationToken]
             );
 
             const account = accountResult.rows[0];
@@ -354,6 +355,7 @@ export class CustomerRegistrationModel {
             reviewed_by = $2,
             denial_reason = NULL,
             approved_account_id = $3,
+            activation_email_pending = TRUE,
             updated_at = NOW()
           WHERE id = $1
           RETURNING
@@ -445,36 +447,54 @@ export class CustomerRegistrationModel {
         return rows[0] ?? null;
     }
 
-    async saveEmailVerificationToken({
-        accountId,
-        token,
-    }) {
+    async claimRegistrationEmail(requestId, kind) {
+        const { pendingColumn, claimedColumn, requestStatus } = registrationEmailColumns[kind];
         const { rows } = await this.pool.query(
             `
-        UPDATE customer_accounts
-        SET
-          email_verification_token = $2,
-          email_verification_sent_at = NOW(),
-          updated_at = NOW()
-        WHERE id = $1
-        RETURNING
-          id,
-          email,
-          status,
-          is_active,
-          email_verified,
-          email_verification_token,
-          email_verification_sent_at,
-          email_verified_at,
-          approved_at,
-          approved_by,
-          created_at,
-          updated_at;
+        WITH claimed AS (
+          UPDATE customer_registration_requests AS request
+          SET ${claimedColumn} = clock_timestamp()
+          WHERE request.id = $1
+            AND request.status = $2
+            AND request.${pendingColumn}
+            AND (request.${claimedColumn} IS NULL
+              OR request.${claimedColumn} < NOW() - INTERVAL '5 minutes')
+            AND ($2 = 'pending' OR EXISTS (
+              SELECT 1 FROM customer_accounts
+              WHERE id = request.approved_account_id
+                AND NOT email_verified AND email_verification_token IS NOT NULL
+            ))
+          RETURNING id, email, first_name, last_name, phone, mobile_phone,
+            street_address, address_line_2, city, state_province, postcode,
+            country, codclien, created_at, approved_account_id,
+            ${claimedColumn}::text AS claim
+        )
+        SELECT claimed.*, account.email AS account_email, account.email_verification_token
+        FROM claimed
+        LEFT JOIN customer_accounts AS account ON account.id = claimed.approved_account_id;
       `,
-            [accountId, token]
+            [requestId, requestStatus]
         );
-
         return rows[0] ?? null;
+    }
+
+    async finishRegistrationEmail({ requestId, kind, claim, sent }) {
+        const { pendingColumn, claimedColumn, requestStatus } = registrationEmailColumns[kind];
+        await this.pool.query(
+            `
+        WITH finished AS (
+          UPDATE customer_registration_requests
+          SET ${pendingColumn} = NOT $3::boolean, ${claimedColumn} = NULL
+          WHERE id = $1 AND ${claimedColumn} = $2::timestamptz
+          RETURNING approved_account_id
+        )
+        UPDATE customer_accounts
+        SET email_verification_sent_at = NOW(), updated_at = NOW()
+        WHERE $3 AND $4 = 'approved'
+          AND id IN (SELECT approved_account_id FROM finished);
+      `,
+            [requestId, claim, sent, requestStatus]
+        );
     }
 
     async verifyEmailByToken(token) {
