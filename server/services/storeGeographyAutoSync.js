@@ -1,3 +1,4 @@
+import { postgresOptions } from '../config/postgres.js';
 /**
  * Sincronizador automático de geografía para puntos de venta.
  * - Lee directamente PostgreSQL: funciona aunque las altas se hagan por SQL.
@@ -9,7 +10,6 @@
  * el comando geo:sync-once desde un programador externo; no usar setInterval.
  */
 import pg from "pg";
-import { readFile } from "node:fs/promises";
 import { getKnownStoreGeography } from "../data/knownStoreGeography.js";
 import { canonicalGeography } from "./canonicalGeography.js";
 import { reverseGeocodeStore } from "./storeReverseGeocode.js";
@@ -92,14 +92,14 @@ const SQL_RECORD_RETRY = `
         actualizado_en = NOW()
 `;
 
-let schemaPrepared = false;
 export async function prepareGeoSchema(client) {
-    if (schemaPrepared) return;
-    for (const name of ["001_puntos_venta_geografia.sql", "003_puntos_venta_geografia_reintentos.sql"]) {
-        const content = await readFile(new URL(`../sql/${name}`, import.meta.url), "utf8");
-        await client.query(content);
+    const { rows } = await client.query(`
+        SELECT to_regclass('public.puntos_venta_geografia') IS NOT NULL
+           AND to_regclass('public.puntos_venta_geografia_reintentos') IS NOT NULL AS disponible
+    `);
+    if (!rows[0]?.disponible) {
+        throw new Error("Faltan tablas geográficas en PostgreSQL. Aplica las migraciones 001 y 003 antes de sincronizar.");
     }
-    schemaPrepared = true;
 }
 
 export async function classifyStore(store, { apiKey, reverse = reverseGeocodeStore }) {
@@ -219,10 +219,7 @@ export async function syncStoreGeographyOnce({
 
 export function startStoreGeographyAutoSync({
     env = process.env, logger = console,
-    pool = new pg.Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
-    }),
+    pool = new pg.Pool(postgresOptions()),
     sync = syncStoreGeographyOnce,
 } = {}) {
     const disabled = ["0", "false", "off"].includes(String(env.PUNTOS_VENTA_GEO_AUTOSYNC || "").toLowerCase());

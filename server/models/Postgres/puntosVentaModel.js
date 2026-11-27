@@ -1,3 +1,4 @@
+import { postgresOptions } from '../../config/postgres.js';
 /**
  * Localizador CJMW: tiendas con pais/provincia reales.
  * Respeta las columnas que ya existan en puntos_venta y usa la tabla auxiliar
@@ -10,12 +11,7 @@ import { canonicalGeography } from "../../services/canonicalGeography.js";
 
 dotenv.config();
 
-const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: process.env.NODE_ENV === "production"
-        ? { rejectUnauthorized: false }
-        : false,
-});
+const pool = new pg.Pool(postgresOptions());
 
 // Campos alternativos: no exigen modificar puntos_venta ni dependen de que
 // todas las instalaciones utilicen exactamente el mismo esquema.

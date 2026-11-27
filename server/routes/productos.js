@@ -1,20 +1,18 @@
 // routes/productos.js
 import { Router } from 'express';
 import { ProductController } from '../controllers/productos.js';
-import { optionalSessionAuth } from '../middlewares/authMiddleware.js';
 /**
  * Router de productos
  * Orden MUY importante: las rutas específicas deben ir antes de '/:id'
  */
-export const createProductRouter = () => {
+export const createProductRouter = ({ optionalSessionAuth, adminAccess }) => {
     const productsRouter = Router();
     const productController = new ProductController();
-    productsRouter.use(optionalSessionAuth);
     // ==============================
     // 1. CRUD BÁSICO (excepto :id)
     // ==============================
     productsRouter.get('/', productController.getAll.bind(productController));       // Listar productos
-    productsRouter.post('/', productController.create.bind(productController));      // Crear producto
+    productsRouter.post('/', ...adminAccess, productController.create.bind(productController));      // Crear producto
 
     // ==============================
     // 2. FILTROS
@@ -35,14 +33,14 @@ export const createProductRouter = () => {
     productsRouter.get('/search-products', productController.searchProducts.bind(productController));
 
     // 👇 NUEVAS (DEBEN IR ANTES DE /:id)
-    productsRouter.post('/linings/search', (req, res) => productController.searchLinings(req, res));
-    productsRouter.post('/upholstery/search', (req, res) => productController.searchUpholstery(req, res));
-    productsRouter.post('/wallpapers/search', (req, res) => productController.searchWallpapers(req, res));
+    productsRouter.post('/linings/search', optionalSessionAuth, (req, res) => productController.searchLinings(req, res));
+    productsRouter.post('/upholstery/search', optionalSessionAuth, (req, res) => productController.searchUpholstery(req, res));
+    productsRouter.post('/wallpapers/search', optionalSessionAuth, (req, res) => productController.searchWallpapers(req, res));
 
     // ❗ CORRECCIÓN: apuntar al handler correcto (sin typo) que devuelve `ancho`
-    productsRouter.post('/curtains/search', (req, res) => productController.searchCurtains(req, res));
+    productsRouter.post('/curtains/search', optionalSessionAuth, (req, res) => productController.searchCurtains(req, res));
 
-    productsRouter.get('/:id/colors', (req, res) => productController.getColors(req, res));
+    productsRouter.get('/:id/colors', optionalSessionAuth, (req, res) => productController.getColors(req, res));
 
 
     // ==============================
@@ -69,15 +67,15 @@ export const createProductRouter = () => {
     // ==============================
     // 6. Recoger varios productos por codprodu pasado por parametro
     // ==============================
-    productsRouter.post('/by-codes', productController.getByCodes.bind(productController));
-    productsRouter.get('/by-codes', productController.getByCodes.bind(productController));
+    productsRouter.post('/by-codes', optionalSessionAuth, productController.getByCodes.bind(productController));
+    productsRouter.get('/by-codes', optionalSessionAuth, productController.getByCodes.bind(productController));
 
     // ==============================
     // 6. Rutas por ID (¡AL FINAL!)
     // ==============================
-    productsRouter.get('/:id', productController.getById.bind(productController));
-    productsRouter.patch('/:id', productController.update.bind(productController));
-    productsRouter.delete('/:id', productController.delete.bind(productController));
+    productsRouter.get('/:id', optionalSessionAuth, productController.getById.bind(productController));
+    productsRouter.patch('/:id', ...adminAccess, productController.update.bind(productController));
+    productsRouter.delete('/:id', ...adminAccess, productController.delete.bind(productController));
 
     return productsRouter;
 };

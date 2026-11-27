@@ -3,7 +3,8 @@
 // Usa siempre el proxy existente en /api/proxy (ya configurado en tu backend).
 
 // html2pdf se carga on-demand (reduce bundle inicial)
-import i18n from '../i18n'; // <--- añadido para i18n en PDF
+import i18n from '../i18n';
+import DOMPurify from 'dompurify';
 const tPdf = (k, opts) => i18n.t(k, { ns: 'quotePdf', ...opts });
 
 /* ====================== CONFIG ====================== */
@@ -62,12 +63,14 @@ export async function registerAndSignOnServer({ file, pdfBytes, ref, total, emai
   let lastMsg = '';
 
   for (const url of urls) {
-    const res = await fetch(url, { method: 'POST', body: buildFormData() });
+    const res = await fetch(url, { method: 'POST', credentials: 'include', body: buildFormData() });
 
     if (res.ok) {
       const blob = await res.blob();
       return new File([blob], `${ref}.pdf`, { type: 'application/pdf' });
     }
+
+    if (res.status === 401 || res.status === 403) return null;
 
     // Si es 404 probamos la otra ruta
     if (res.status === 404) {
@@ -93,7 +96,7 @@ function buildRef(prefix = 'PRES') {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
-  const rnd = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const rnd = crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
   return `${prefix}-${y}${m}${day}-${rnd}`;
 }
 
@@ -852,7 +855,7 @@ const REF_COLOR_RGB = [255, 255, 255]; // blanco (cambia a [0,0,0] para negro)
 
 async function buildAndDownloadPDF({ title, body, filename, logoDataUrl, ref, total, email }) {
   if (!ref) {
-    ref = `PRES-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    ref = `PRES-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
   }
 
   const wrapper = document.createElement('div');
@@ -883,14 +886,17 @@ async function buildAndDownloadPDF({ title, body, filename, logoDataUrl, ref, to
   wrapper.style.backgroundSize = '420px 300px';
 
   // Contenido HTML (para usuario)
-  wrapper.innerHTML = `
+  wrapper.innerHTML = DOMPurify.sanitize(`
     ${headerHTML({ title, logoDataUrl, ref })}
     ${body}
     <hr style="margin:14px 0; border:0; border-top:1px solid #e2e8f0;" />
     ${footerHTML({ ref })}
-  `;
+  `, {
+    ALLOWED_TAGS: ['div', 'img', 'span', 'strong', 'b', 'br', 'hr', 'table', 'thead', 'tbody', 'tr', 'td', 'th'],
+    ALLOWED_ATTR: ['src', 'style', 'alt'],
+    ALLOW_DATA_ATTR: false,
+  });
 
-  document.body.appendChild(wrapper);
   const { default: html2pdf } = await import('html2pdf.js');
   const opts = {
     margin: 0,
@@ -899,6 +905,7 @@ async function buildAndDownloadPDF({ title, body, filename, logoDataUrl, ref, to
     jsPDF: { unit: 'cm', format: 'a4', orientation: 'portrait' }
   };
 
+  document.body.appendChild(wrapper);
   try {
     // 1) Render HTML -> jsPDF
     const worker = html2pdf().set(opts).from(wrapper).toPdf();
@@ -959,16 +966,17 @@ async function buildAndDownloadPDF({ title, body, filename, logoDataUrl, ref, to
       pdfBytes: arrayBuffer
     });
 
-    // 5) Descargar firmado
-    const url = URL.createObjectURL(signedFile);
-    const signedName = filename.replace(/\.pdf$/i, '.pdf');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = signedName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    if (!signedFile) {
+      pdf.setProperties({ subject: tPdf('unsigned.subject', { ref }) });
+    }
+    const output = signedFile ?? pdf.output('blob');
+    const outputName = signedFile ? filename : filename.replace(/\.pdf$/i, `-${tPdf('unsigned.suffix')}.pdf`);
+    const url = URL.createObjectURL(output);
+    try {
+      downloadUrl(url, outputName);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   } finally {
     document.body.removeChild(wrapper);
   }

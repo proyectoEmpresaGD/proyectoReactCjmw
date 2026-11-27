@@ -1,9 +1,12 @@
 // src/components/CookieConsent.jsx
 import { useState, useEffect } from 'react';
 import Cookies from 'js-cookie';
+import { useLocation } from 'react-router-dom';
+import { trackPage } from '../../services/analytics';
 import { useTranslation } from 'react-i18next';
 
 const CookieConsent = () => {
+    const { pathname } = useLocation();
     const { t } = useTranslation('cookieConsent');
     const [showBanner, setShowBanner] = useState(false);
 
@@ -14,6 +17,7 @@ const CookieConsent = () => {
 
     const handleAccept = () => {
         Cookies.set('cookie-consent', 'accepted', { expires: 365 });
+        trackPage(pathname);
         setShowBanner(false);
     };
 

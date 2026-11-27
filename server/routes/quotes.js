@@ -1,21 +1,23 @@
-// routes/quotes.js
 import { Router } from 'express';
 import multer from 'multer';
 import { QuotesController } from '../controllers/quotesController.js';
+import { requestLimit } from '../middlewares/requestLimits.js';
 
-const upload = multer({ limits: { fileSize: 20 * 1024 * 1024 } }); // 20MB
+const upload = multer({
+    limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 5, fieldSize: 512, parts: 7 },
+});
 
-export const createQuotesRouter = () => {
+export const createQuotesRouter = ({ adminAccess }) => {
     const router = Router();
     const controller = new QuotesController();
 
-    // POST /api/quotes/register-and-sign (multipart/form-data)
-    router.post('/register-and-sign', upload.single('file'), controller.registerAndSign.bind(controller));
-    // (opcional) alias para compatibilidad con llamadas antiguas:
-    router.post('/register-sign', upload.single('file'), controller.registerAndSign.bind(controller));
-
-    // GET /api/quotes/:ref -> metadatos
-    router.get('/:ref', controller.getByRef.bind(controller));
-
+    router.post(
+        ['/register-and-sign', '/register-sign'],
+        ...adminAccess,
+        requestLimit(12),
+        upload.single('file'),
+        controller.registerAndSign.bind(controller)
+    );
+    router.get('/:ref', requestLimit(60, 60_000), controller.getByRef.bind(controller));
     return router;
 };

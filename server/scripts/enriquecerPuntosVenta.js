@@ -1,3 +1,4 @@
+import { postgresOptions } from '../config/postgres.js';
 /**
  * Ejecutar UNA VEZ después de instalar, y repetir cuando se importen tiendas:
  *   cd server
@@ -23,12 +24,7 @@ if (!apiKey) {
     console.error("Falta DATABASE_URL en server/.env");
     process.exitCode = 1;
 } else {
-    const pool = new pg.Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: process.env.NODE_ENV === "production"
-            ? { rejectUnauthorized: false }
-            : false,
-    });
+    const pool = new pg.Pool(postgresOptions());
     try {
         const migration = await readFile(
             new URL("../sql/001_puntos_venta_geografia.sql", import.meta.url), "utf8"

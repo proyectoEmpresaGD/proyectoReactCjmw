@@ -1,4 +1,5 @@
 {
+    "unsigned": {"suffix": "estimation", "subject": "Estimation non signée · Référence {{ref}}"},
     "header": {
         "title": "Devis de confection",
         "date": "Date",

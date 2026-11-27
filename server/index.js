@@ -1,3 +1,4 @@
+import { postgresOptions } from './config/postgres.js';
 import 'dotenv/config';
 import express, { json, urlencoded } from 'express';
 import helmet from 'helmet';
@@ -8,9 +9,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
-import path from 'node:path';
 import { createQuotesRouter } from './routes/quotes.js';
-import fetch from 'node-fetch';
 import { createFtpRouter } from './routes/ftp.js';
 import { createInstagramRouter } from './routes/instagram.js';
 import { createCollectionsRouter } from './routes/collections.js';
@@ -21,9 +20,12 @@ import { createAuthRouter } from './routes/auth.js';
 import { createClientAreaRouter } from './routes/clientAreas.js';
 import cookieParser from 'cookie-parser';
 import { createCustomerRegistrationRoutes } from './routes/customerRegistrationRoutes.js';
-import { buildRegistrationReviewEmail, escapeHtml } from './services/customerRegistrationEmail.js';
 import { createMapsRouter } from './routes/maps.js';
-import { requireAuth } from './middlewares/authMiddleware.js';
+import { createSessionMiddleware } from './middlewares/authMiddleware.js';
+import { requestLimit } from './middlewares/requestLimits.js';
+import { serveImageProxy } from './services/imageProxy.js';
+import { escapeHtml } from './utils/escapeHtml.js';
+import { z } from 'zod';
 import { requireAdmin } from './middlewares/requireAdmin.js';
 import { createPuntosVentaRouter } from "./routes/puntosVenta.js";
 import { startStoreGeographyAutoSync } from "./services/storeGeographyAutoSync.js";
@@ -33,14 +35,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 /* ================== Postgres ================== */
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-});
+const pool = new Pool(postgresOptions());
 
 /* ================== App base ================== */
 const app = express();
-app.set('trust proxy', 1);
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+if (!Number.isSafeInteger(proxyHops) || proxyHops < 0) {
+  throw new Error('TRUST_PROXY_HOPS debe ser un entero no negativo.');
+}
+app.set('trust proxy', proxyHops);
 app.use(
   helmet({
     contentSecurityPolicy: false,
@@ -122,7 +125,7 @@ hr{border:none;border-top:1px solid #eee;margin:16px 0}
         <a href="https://www.cjmw.eu/#/"><img src="https://bassari.eu/ImagenesTelasCjmw/ICONOS/01_LOGOTIPOS/LOGOS%20MARCAS/logoCJM_group.png" alt="CJMW Group" style="height:36px" /></a>
       </div>
       <div class="content">
-        <h1>${greet}</h1>
+        <h1>${escapeHtml(greet)}</h1>
         <p>${p1}</p>
         <p>${p2}</p>
         <hr/>
@@ -148,53 +151,7 @@ hr{border:none;border-top:1px solid #eee;margin:16px 0}
   return { subject, html, text };
 }
 
-/* ================== Proxy imagen (robusto) ================== */
-app.get('/api/proxy', async (req, res) => {
-  const raw = (req.query.url || '').trim();
-
-  if (!raw) {
-    return res.status(400).json({ error: 'Missing url param' });
-  }
-
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return res.status(400).json({ error: 'Invalid URL' });
-  }
-
-  if (!['http:', 'https:'].includes(parsed.protocol)) {
-    return res.status(400).json({ error: 'Only http/https URLs are allowed' });
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-
-  try {
-    const response = await fetch(parsed.toString(), {
-      signal: controller.signal,
-      redirect: 'follow',
-    });
-
-    if (!response.ok) {
-      return res.status(response.status).json({ error: `Upstream responded ${response.status}` });
-    }
-
-    const contentType = response.headers.get('content-type') || 'application/octet-stream';
-    res.set('Content-Type', contentType);
-    res.set('Cache-Control', 'public, max-age=86400, immutable');
-
-    response.body.pipe(res);
-  } catch (e) {
-    if (e.name === 'AbortError') {
-      return res.status(504).json({ error: 'Upstream timeout' });
-    }
-    console.error('[image-proxy] Fetch error:', e.message);
-    return res.status(502).json({ error: 'Fetch failed' });
-  } finally {
-    clearTimeout(timeout);
-  }
-});
+app.get('/api/proxy', requestLimit(90, 60_000), serveImageProxy);
 
 /* ================== Estáticos ================== */
 app.use(express.static(join(__dirname, 'web')));
@@ -205,7 +162,10 @@ app.use(express.static(join(__dirname, 'web')));
 const contactModel = new ContactRequestModel(pool);
 app.use('/api', createContactRouter({ pool, contactModel }));
 
-const retentionDays = Number.parseInt(process.env.CONTACT_RETENTION_DAYS ?? '180', 10);
+const retentionDays = Number(process.env.CONTACT_RETENTION_DAYS ?? 180);
+if (!Number.isSafeInteger(retentionDays) || retentionDays < 1) {
+  throw new Error('CONTACT_RETENTION_DAYS debe ser un entero positivo.');
+}
 cron.schedule('30 3 * * *', async () => {
   try {
     await contactModel.deleteOlderThanDays(retentionDays);
@@ -267,7 +227,7 @@ const emailService = {
                   <tr>
                     <td style="padding:32px;">
                       <p style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:24px; color:#292524;">
-                        Hola <strong>${customerName}</strong>,
+                        Hola <strong>${escapeHtml(customerName)}</strong>,
                       </p>
 
                       <p style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:24px; color:#44403c;">
@@ -282,7 +242,7 @@ const emailService = {
                         <tr>
                           <td align="center" style="border-radius:12px; background-color:#1c1917;">
                             <a
-                              href="${resetUrl}"
+                              href="${escapeHtml(resetUrl)}"
                               target="_blank"
                               rel="noopener noreferrer"
                               style="display:inline-block; padding:14px 24px; font-family:Arial, Helvetica, sans-serif; font-size:15px; font-weight:700; color:#ffffff; text-decoration:none;"
@@ -320,20 +280,39 @@ const emailService = {
   },
 };
 
+const { optionalSessionAuth, requireAuth, requireCustomerAuth } = createSessionMiddleware({ pool });
+const adminAccess = [requireAuth, requireAdmin];
+const outboundMailLimit = requestLimit(10);
+const emailAddress = z.string().trim().max(254).email();
+const orderItem = z.object({
+  name: z.string().trim().min(1).max(255),
+  quantity: z.union([z.number(), z.string().trim().min(1).max(24)]).pipe(z.coerce.number().finite().positive()),
+  price: z.union([z.number(), z.string().trim().min(1).max(24)]).pipe(z.coerce.number().finite().nonnegative()),
+  image: z.string().max(4096).nullish(),
+  ancho: z.union([z.string().max(255), z.number()]).nullish(),
+  color: z.string().max(255).nullish(),
+  tonalidad: z.string().max(255).nullish(),
+});
+function orderImageUrl(value) {
+  const url = value && URL.parse(value);
+  return url?.protocol === 'https:' && ['bassari.eu', 'www.bassari.eu', 'img.bassari.eu'].includes(url.hostname)
+    ? url.href
+    : '';
+}
+
 app.use('/api/maps', createMapsRouter());
-app.use('/api/products', createProductRouter({ pool }));
-app.use('/api/images', createImagenRouter({ pool }));
+app.use('/api/products', createProductRouter({ optionalSessionAuth, adminAccess }));
+app.use('/api/images', createImagenRouter({ adminAccess }));
 app.use('/api/ftp', createFtpRouter());
 app.use('/api/instagram', createInstagramRouter());
 app.use('/api/collections', createCollectionsRouter());
-app.use('/api/quotes', createQuotesRouter());
-app.use('/api/auth', createAuthRouter({ pool, emailService }));
-app.use('/api/client-area', createClientAreaRouter({ pool }));
+app.use('/api/quotes', createQuotesRouter({ adminAccess }));
+app.use('/api/auth', createAuthRouter({ pool, emailService, requireAuth }));
+app.use('/api/client-area', createClientAreaRouter({ pool, requireCustomerAuth }));
 app.use(
   "/api/puntos-venta",
   createPuntosVentaRouter()
 );
-app.use('/files', express.static(path.join(__dirname, 'output')));
 app.use(
   '/api/customer-registration',
   createCustomerRegistrationRoutes({
@@ -341,23 +320,12 @@ app.use(
     requireAuth,
     requireAdmin,
     emailService: {
-      async sendRegistrationReviewEmail(request) {
-        await infoTransporter.sendMail({
-          ...buildRegistrationReviewEmail(request),
-          from: `"CJMW WEB" <${process.env.INFO_EMAIL}>`,
-          to: 'david@cjmw.eu',
-          disableFileAccess: true,
-          disableUrlAccess: true,
-        });
-      },
       async sendCustomerVerificationEmail({ to, firstName, verificationUrl }) {
-        const customerName = escapeHtml(firstName?.trim() || 'cliente');
+        const customerName = firstName?.trim() || 'cliente';
 
         await infoTransporter.sendMail({
           from: `"CJMW WEB" <${process.env.INFO_EMAIL}>`,
-          to: { address: to, name: '' },
-          disableFileAccess: true,
-          disableUrlAccess: true,
+          to,
           subject: 'Activa tu cuenta de cliente',
           html: `
       <div style="margin:0; padding:0; background-color:#f5f5f4;">
@@ -379,7 +347,7 @@ app.use(
                 <tr>
                   <td style="padding:32px;">
                     <p style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:24px; color:#292524;">
-                      Hola <strong>${customerName}</strong>,
+                      Hola <strong>${escapeHtml(customerName)}</strong>,
                     </p>
 
                     <p style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:24px; color:#44403c;">
@@ -431,10 +399,11 @@ app.use(
 );
 
 /* ================== /api/email (legado) con idioma por país ================== */
-app.post("/api/email", async (req, res) => {
-  const { email, phone, message, name, country } = req.body;
+app.post("/api/email", outboundMailLimit, async (req, res) => {
+  const { email: rawEmail, phone, message, name, country } = req.body ?? {};
+  const email = emailAddress.safeParse(rawEmail).data;
 
-  if (!email || !message || !phone || !/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) {
+  if (!email || typeof message !== 'string' || !message.trim() || typeof phone !== 'string' || !phone.trim()) {
     return res.status(400).json({
       error: "⚠️ Datos inválidos. Ingresa un email, teléfono y mensaje válidos.",
     });
@@ -447,10 +416,10 @@ app.post("/api/email", async (req, res) => {
       subject: "Nuevo contacto desde la web",
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
-          <p><strong>Email:</strong> ${email}</p>
-          <p><strong>Teléfono:</strong> ${phone}</p>
-          <p><strong>País:</strong> ${country ?? '—'}</p>
-          <p><strong>Mensaje:</strong> ${message}</p>
+          <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+          <p><strong>Teléfono:</strong> ${escapeHtml(phone)}</p>
+          <p><strong>País:</strong> ${escapeHtml(country ?? '—')}</p>
+          <p><strong>Mensaje:</strong> ${escapeHtml(message)}</p>
         </div>
       `,
       text: `Email: ${email}\nTeléfono: ${phone}\nPaís: ${country ?? '—'}\n\nMensaje:\n${message}`
@@ -475,8 +444,9 @@ app.post("/api/email", async (req, res) => {
 });
 
 /* ================== /api/order (tu endpoint completo) ================== */
-app.post("/api/order", async (req, res) => {
-  const { name, email, phone, zona, isClient, cif, cartItems } = req.body;
+app.post("/api/order", outboundMailLimit, async (req, res) => {
+  const { name, email: rawEmail, phone, zona, isClient, cif, cartItems } = req.body ?? {};
+  const email = emailAddress.safeParse(rawEmail).data;
 
   if (
     !name || !email || !phone || !zona ||
@@ -487,34 +457,35 @@ app.post("/api/order", async (req, res) => {
     });
   }
 
-  if (!/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) {
-    return res.status(400).json({ error: "⚠️ Email inválido." });
-  }
+  const items = z.array(orderItem).max(100).safeParse(cartItems);
+  if (!items.success) return res.status(400).json({ error: 'Productos del pedido no válidos.' });
 
   if (isClient && !cif) {
     return res.status(400).json({ error: "⚠️ El CIF es obligatorio para clientes." });
   }
 
   try {
-    const finalPrice = cartItems.reduce(
-      (acc, item) => acc + item.price * item.quantity, 0
-    ).toFixed(2);
+    const declaredTotal = items.data.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    if (!Number.isFinite(declaredTotal)) {
+      return res.status(400).json({ error: 'Importe del pedido no válido.' });
+    }
+    const finalPrice = declaredTotal.toFixed(2);
 
-    const itemsHtml = cartItems.map((item) => `
+    const itemsHtml = items.data.map((item) => `
       <div style="margin-bottom: 15px; padding: 10px; border-bottom: 1px solid #eee;">
         <table style="width:100%;">
           <tr>
             <td style="width:60px;">
-              <img src="${item.image}" alt="${item.name}" style="max-width:50px; max-height:50px; object-fit:cover;" />
+              <img src="${escapeHtml(orderImageUrl(item.image))}" alt="${escapeHtml(item.name)}" style="max-width:50px; max-height:50px; object-fit:cover;" />
             </td>
             <td style="vertical-align:top; padding-left:10px;">
-              <p style="margin: 0;"><strong>Producto:</strong> ${item.name}</p>
-              <p style="margin: 0;"><strong>Cantidad:</strong> ${item.quantity}</p>
-              <p style="margin: 0;"><strong>Precio:</strong> €${item.price}</p>
+              <p style="margin: 0;"><strong>Producto:</strong> ${escapeHtml(item.name)}</p>
+              <p style="margin: 0;"><strong>Cantidad:</strong> ${escapeHtml(item.quantity)}</p>
+              <p style="margin: 0;"><strong>Precio:</strong> €${escapeHtml(item.price)}</p>
               <p style="margin: 0;">
-                <strong>Ancho:</strong> ${item.ancho || '-'} &nbsp;|&nbsp;
-                <strong>Color:</strong> ${item.color || '-'} &nbsp;|&nbsp;
-                <strong>Tonalidad:</strong> ${item.tonalidad || '-'}
+                <strong>Ancho:</strong> ${escapeHtml(item.ancho || '-')} &nbsp;|&nbsp;
+                <strong>Color:</strong> ${escapeHtml(item.color || '-')} &nbsp;|&nbsp;
+                <strong>Tonalidad:</strong> ${escapeHtml(item.tonalidad || '-')}
               </p>
             </td>
           </tr>
@@ -547,15 +518,15 @@ app.post("/api/order", async (req, res) => {
           </tr>
           <tr>
             <td style="padding: 20px; text-align: left;" colspan="2">
-              <p><strong>Nombre:</strong> ${name}</p>
-              <p><strong>Email:</strong> ${email}</p>
-              <p><strong>Teléfono:</strong> ${phone}</p>
-              <p><strong>Zona:</strong> ${zona}</p>
-              ${isClient ? `<p><strong>CIF:</strong> ${cif}</p>` : ""}
+              <p><strong>Nombre:</strong> ${escapeHtml(name)}</p>
+              <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+              <p><strong>Teléfono:</strong> ${escapeHtml(phone)}</p>
+              <p><strong>Zona:</strong> ${escapeHtml(zona)}</p>
+              ${isClient ? `<p><strong>CIF:</strong> ${escapeHtml(cif)}</p>` : ""}
               <h3>Productos Solicitados:</h3>
               ${itemsHtml}
               <p style="font-size: 16px; color: #007BFF; text-align: center; margin-top:20px;">
-                <strong>Precio final del pedido: €${finalPrice}</strong>
+                <strong>Importe indicado en la solicitud: €${finalPrice}</strong>
               </p>
               <p style="font-size: 14px; color: #555; text-align: center;">
                 <em>El pedido se está procesando. Contacte con el cliente para finalizar el trámite.</em>
@@ -591,7 +562,7 @@ app.post("/api/order", async (req, res) => {
           </tr>
           <tr>
             <td colspan="2" style="padding: 20px; text-align: left;">
-              <p>Estimado/a <strong>${name}</strong>,</p>
+              <p>Estimado/a <strong>${escapeHtml(name)}</strong>,</p>
               <p>Su pedido se está tramitando. En breve, uno de nuestros agentes se pondrá en contacto con usted.</p>
               <p>¡Gracias por confiar en <strong>CJMW WEB</strong>!</p>
             </td>
@@ -655,23 +626,16 @@ app.post("/api/order", async (req, res) => {
 
 /* ================== Error handler único ================== */
 app.use((err, req, res, _next) => {
-  console.error('Unhandled error:', err);
-  const status = err.status ?? 500;
-  const message = status === 500 ? 'Internal server error' : err.message;
+  if (res.headersSent) return _next(err);
+  console.error('Unhandled error:', err.code ?? err.name);
+  const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : err.name === 'MulterError' ? 400 : err.status ?? 500;
+  const message = status >= 500 ? 'Internal server error' : status === 413 ? 'Solicitud demasiado grande.' : err.message;
 
   if (req.originalUrl.startsWith('/api/')) {
     res.status(status).json({ error: message });
   } else {
     res.status(status).send(message);
   }
-});
-
-/* ================== Cache-control para GET ================== */
-app.use((req, res, next) => {
-  if (req.method === 'GET') {
-    res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate');
-  }
-  next();
 });
 
 /* ================== Arranque ================== */

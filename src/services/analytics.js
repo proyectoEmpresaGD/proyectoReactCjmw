@@ -1,25 +1,27 @@
+import Cookies from 'js-cookie';
+
 const GA_ID = import.meta.env.VITE_GA_ID;
 
-export const initGA = () => {
+function initGA() {
     if (window.gtag) return;
 
-    const script = document.createElement("script");
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+    const script = document.createElement('script');
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
     script.async = true;
     document.head.appendChild(script);
 
     window.dataLayer = window.dataLayer || [];
-    function gtag() { window.dataLayer.push(arguments); }
-    window.gtag = gtag;
+    window.gtag = function gtag() { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', GA_ID, { send_page_view: false });
+}
 
-    gtag('js', new Date());
-    gtag('config', GA_ID);
-};
+export function trackPage(path) {
+    if (!GA_ID || Cookies.get('cookie-consent') !== 'accepted') return;
 
-export const trackPage = (url) => {
-    if (!window.gtag) return;
-
-    window.gtag('config', GA_ID, {
-        page_path: url,
+    initGA();
+    window.gtag('event', 'page_view', {
+        send_to: GA_ID,
+        page_location: new URL(path, window.location.origin).href,
     });
-};
+}

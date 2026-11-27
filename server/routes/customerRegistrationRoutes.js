@@ -1,22 +1,9 @@
+import { requestLimit } from '../middlewares/requestLimits.js';
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
-import { getRegistrationFrontendUrl } from '../services/customerRegistrationEmail.js';
 import { CustomerRegistrationModel } from '../models/Postgres/customerRegistrationModel.js';
 import { CustomerRegistrationController } from '../controllers/customerRegistrationController.js';
 import { CustomerValidationService } from '../services/customerValidationService.js';
 import { PasswordService } from '../services/passwordService.js';
-
-function requireApprovalOrigin(req, res, next) {
-    const origin = req.get('origin');
-    const allowedOrigins = [
-        getRegistrationFrontendUrl().origin,
-        'https://www.cjmw.eu',
-        'https://cjmw.eu',
-    ];
-    if (!origin || allowedOrigins.includes(origin)) return next();
-
-    return res.status(403).json({ ok: false, message: 'Origen no autorizado.' });
-}
 
 export function createCustomerRegistrationRoutes({
     pool,
@@ -42,23 +29,15 @@ export function createCustomerRegistrationRoutes({
         emailService,
     });
 
+    const verificationLimit = requestLimit(20);
     router.post(
         '/register-request',
-        rateLimit({
-            windowMs: 15 * 60 * 1000,
-            limit: 10,
-            message: { ok: false, message: 'Demasiados intentos de registro. Inténtalo más tarde.' },
-        }),
+        requestLimit(5),
         customerRegistrationController.registerRequest
     );
 
-    router.get('/verify-email', customerRegistrationController.verifyEmail.bind(customerRegistrationController));
-    router.post('/verify-email', customerRegistrationController.verifyEmail.bind(customerRegistrationController));
-
-    router.use('/admin', (_req, res, next) => {
-        res.set('Cache-Control', 'no-store');
-        next();
-    });
+    router.get('/verify-email', verificationLimit, customerRegistrationController.verifyEmail.bind(customerRegistrationController));
+    router.post('/verify-email', verificationLimit, customerRegistrationController.verifyEmail.bind(customerRegistrationController));
 
     router.get(
         '/admin/requests',
@@ -67,26 +46,10 @@ export function createCustomerRegistrationRoutes({
         customerRegistrationController.adminListRequests
     );
 
-    router.get(
-        '/admin/requests/:requestId',
-        requireAuth,
-        requireAdmin,
-        customerRegistrationController.adminGetRequest
-    );
-
-    router.post(
-        '/admin/requests/:requestId/email/:kind/retry',
-        requireAuth,
-        requireAdmin,
-        requireApprovalOrigin,
-        customerRegistrationController.adminRetryEmail
-    );
-
     router.post(
         '/admin/requests/:requestId/approve',
         requireAuth,
         requireAdmin,
-        requireApprovalOrigin,
         customerRegistrationController.adminApproveRequest
     );
 

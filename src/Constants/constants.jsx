@@ -318,13 +318,6 @@ export const cartTexts = {
 //
 //
 //
-//src\components\translate.jsx
-// src/Constants/constants.jsx
-
-export const translationConfig = {
-    apiKey: 'AIzaSyBEFFDik11kmsKfW1pelqJ1k1_UbakEzvo',
-    apiUrl: 'https://translation.googleapis.com/language/translate/v2',
-};
 
 // export const cartConfig = {
 //     cartOpenDelay: 100,  // Milisegundos de delay para mostrar el carrito

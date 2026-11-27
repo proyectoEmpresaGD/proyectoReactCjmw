@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import { body } from 'express-validator';
 import rateLimit from 'express-rate-limit';
@@ -195,7 +196,9 @@ const adminAuthMiddleware = (req, res, next) => {
         });
     }
 
-    if (auth.replace('Bearer ', '') !== expected) {
+    const supplied = Buffer.from(auth.slice('Bearer '.length));
+    const configuredToken = Buffer.from(expected);
+    if (supplied.length !== configuredToken.length || !timingSafeEqual(supplied, configuredToken)) {
         return res.status(401).json({
             error: 'Unauthorized'
         });
@@ -218,6 +221,7 @@ const buildMailer = () => {
         host,
         port,
         secure: port === 465,
+        requireTLS: process.env.NODE_ENV === 'production',
         auth: {
             user,
             pass
@@ -275,6 +279,10 @@ export const createContactRouter = ({ pool, contactModel }) => {
 
     router.get(
         '/admin/contacts',
+        (_req, res, next) => {
+            res.set('Cache-Control', 'private, no-store');
+            next();
+        },
         adminAuthMiddleware,
         controller.handleList.bind(controller)
     );

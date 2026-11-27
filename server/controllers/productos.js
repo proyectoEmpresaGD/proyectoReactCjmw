@@ -9,6 +9,9 @@ const toInt = (v, def) => {
   return Number.isFinite(n) ? n : def;
 };
 
+const getPageSize = (value, fallback) => Math.min(100, Math.max(1, toInt(value, fallback)));
+const getPageNumber = (value) => Math.min(1000, Math.max(1, toInt(value, 1)));
+
 const okCache = (res, seconds = 3600) => {
   res.set('Cache-Control', `s-maxage=${seconds}, stale-while-revalidate`);
 };
@@ -54,8 +57,8 @@ export class ProductController {
   async getAll(req, res) {
     try {
       const { CodFamil, CodSubFamil, limit, page } = req.query;
-      const requiredLimit = toInt(limit, 16);
-      const pageParsed = toInt(page, 1);
+      const requiredLimit = getPageSize(limit, 16);
+      const pageParsed = getPageNumber(page);
       const offset = (pageParsed - 1) * requiredLimit;
 
       const products = await ProductModel.getAll({
@@ -312,6 +315,11 @@ export class ProductController {
     try {
       const { id } = req.params;
 
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) ||
+          Object.keys(req.body).length === 0 || Object.keys(req.body).some((key) => !/^[a-z][a-z0-9_]*$/i.test(key))) {
+        return res.status(400).json({ error: 'Campos de producto no válidos.' });
+      }
+
       const updatedProduct = await ProductModel.update({
         id,
         input: req.body
@@ -359,7 +367,7 @@ export class ProductController {
     try {
       const { query, limit, page } = req.query;
 
-      if (!query || !query.trim()) {
+      if (typeof query !== 'string' || !query.trim()) {
         return res.status(200).json({
           products: [],
           pagination: {
@@ -370,8 +378,8 @@ export class ProductController {
         });
       }
 
-      const limitParsed = toInt(limit, 12);
-      const pageParsed = toInt(page, 1);
+      const limitParsed = getPageSize(limit, 12);
+      const pageParsed = getPageNumber(page);
       const offset = (pageParsed - 1) * limitParsed;
 
       const { products, total } = await ProductModel.search({
@@ -468,7 +476,7 @@ export class ProductController {
     try {
       const { query, limit, page } = req.query;
 
-      if (!query || !query.trim()) {
+      if (typeof query !== 'string' || !query.trim()) {
         return res.status(200).json({
           products: [],
           pagination: {
@@ -479,8 +487,8 @@ export class ProductController {
         });
       }
 
-      const limitParsed = toInt(limit, 16);
-      const pageParsed = toInt(page, 1);
+      const limitParsed = getPageSize(limit, 16);
+      const pageParsed = getPageNumber(page);
       const offset = (pageParsed - 1) * limitParsed;
 
       const { products, total } = await ProductModel.searchProducts({
@@ -595,7 +603,7 @@ export class ProductController {
   async filterProducts(req, res) {
     try {
       const page = Math.max(1, parseInt(req.query.page || '1', 10));
-      const limit = Math.max(1, Math.min(100, parseInt(req.query.limit || '16', 10)));
+      const limit = getPageSize(req.query.limit, 16);
       const offset = (page - 1) * limit;
       const filters = req.body || {};
 
@@ -631,7 +639,7 @@ export class ProductController {
    */
   async filterByType(req, res) {
     const { type } = req.query;
-    const limit = toInt(req.query.limit, 16);
+    const limit = getPageSize(req.query.limit, 16);
     const page = toInt(req.query.page, 1);
     const offset = (page - 1) * limit;
 
@@ -711,7 +719,7 @@ export class ProductController {
    */
   async getHolidayProducts(req, res) {
     try {
-      const limit = toInt(req.query.limit, 16);
+      const limit = getPageSize(req.query.limit, 16);
       const page = toInt(req.query.page, 1);
       const offset = (page - 1) * limit;
 

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { ImagenController } from '../controllers/imagenes.js';
 
-export const createImagenRouter = () => {
+export const createImagenRouter = ({ adminAccess }) => {
     const imagenRouter = Router();
     const imagenController = new ImagenController();
 
     // Rutas para la gestión de imágenes
     imagenRouter.get('/', imagenController.getAll.bind(imagenController));
-    imagenRouter.post('/', imagenController.create.bind(imagenController));
+    imagenRouter.post('/', ...adminAccess, imagenController.create.bind(imagenController));
 
     // Rutas para operaciones específicas de una imagen
     // Obtener todas las imágenes de un producto (filtrables por tipos)
@@ -25,8 +25,8 @@ export const createImagenRouter = () => {
     // Rutas para operaciones específicas de una imagen
     imagenRouter.get('/:codprodu/:codclaarchivo', imagenController.getByCodproduAndCodclaarchivo.bind(imagenController));
 
-    imagenRouter.patch('/:codprodu/:codclaarchivo', imagenController.update.bind(imagenController));
-    imagenRouter.delete('/:codprodu/:codclaarchivo', imagenController.delete.bind(imagenController));
+    imagenRouter.patch('/:codprodu/:codclaarchivo', ...adminAccess, imagenController.update.bind(imagenController));
+    imagenRouter.delete('/:codprodu/:codclaarchivo', ...adminAccess, imagenController.delete.bind(imagenController));
 
     return imagenRouter;
 }

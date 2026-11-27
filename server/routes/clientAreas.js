@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { createClientAreaController } from '../controllers/clientAreaController.js';
-import { requireCustomerAuth } from '../middlewares/authMiddleware.js';
 
 export function createClientAreaRouter({
     pool,
+    requireCustomerAuth,
 }) {
     const router = Router();
 

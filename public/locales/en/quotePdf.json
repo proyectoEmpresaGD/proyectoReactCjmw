@@ -1,4 +1,5 @@
 {
+    "unsigned": {"suffix": "estimate", "subject": "Unsigned estimate · Reference {{ref}}"},
     "header": {
         "title": "Sewing quote",
         "date": "Date",

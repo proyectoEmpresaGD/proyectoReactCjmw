@@ -2,12 +2,10 @@ import z from 'zod';
 
 const productSchema = z.object({
     CodProdu: z.string({
-        required_error: 'Product code is required.',
-        invalid_type_error: 'Product code must be a string.'
+        error: (issue) => issue.input === undefined ? 'Product code is required.' : 'Product code must be a string.'
     }),
     DesProdu: z.string({
-        required_error: 'Product description is required.',
-        invalid_type_error: 'Product description must be a string.'
+        error: (issue) => issue.input === undefined ? 'Product description is required.' : 'Product description must be a string.'
     }),
     CodFamil: z.string().optional(),
     CodSubFamil: z.string().optional(),

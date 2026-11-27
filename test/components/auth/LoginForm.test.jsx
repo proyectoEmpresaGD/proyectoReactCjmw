@@ -2,6 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { I18nextProvider } from 'react-i18next';
+import { createInstance } from 'i18next';
+import loginCopy from '../../../public/locales/es/loginPage.json';
 import LoginForm from '../../../src/components/auth/LoginForm';
 
 const mockLogin = vi.fn();
@@ -23,6 +26,13 @@ vi.mock('react-router-dom', async () => {
     };
 });
 
+const i18n = createInstance();
+await i18n.init({ lng: 'es', resources: { es: { loginPage: loginCopy } } });
+
+function LoginTestRouter({ children }) {
+    return <I18nextProvider i18n={i18n}><MemoryRouter>{children}</MemoryRouter></I18nextProvider>;
+}
+
 describe('LoginForm', () => {
     beforeEach(() => {
         mockLogin.mockReset();
@@ -34,13 +44,13 @@ describe('LoginForm', () => {
         mockLogin.mockResolvedValueOnce({ ok: true });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'CLIENTE@TEST.COM ');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         await waitFor(() => {
@@ -58,13 +68,13 @@ describe('LoginForm', () => {
         mockLogin.mockResolvedValueOnce({ ok: true });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         await waitFor(() => {
@@ -79,13 +89,13 @@ describe('LoginForm', () => {
         });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         expect(
@@ -99,13 +109,13 @@ describe('LoginForm', () => {
         });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         expect(
@@ -119,13 +129,13 @@ describe('LoginForm', () => {
         });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         expect(
@@ -139,13 +149,13 @@ describe('LoginForm', () => {
         });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         expect(await screen.findByText(/no autorizado/i)).toBeInTheDocument();
@@ -155,13 +165,13 @@ describe('LoginForm', () => {
         mockLogin.mockResolvedValueOnce({ ok: true });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), '  CLIENTE@TEST.COM  ');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
         await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
         await waitFor(() => {
@@ -183,13 +193,13 @@ describe('LoginForm', () => {
         );
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
 
         const button = screen.getByRole('button', { name: /iniciar sesión/i });
 
@@ -213,13 +223,13 @@ describe('LoginForm', () => {
             .mockResolvedValueOnce({ ok: true });
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         const emailInput = screen.getByLabelText(/correo electrónico/i);
-        const passwordInput = screen.getByLabelText(/contraseña/i);
+        const passwordInput = screen.getByLabelText(/^contraseña$/i);
         const submitButton = screen.getByRole('button', { name: /iniciar sesión/i });
 
         await userEvent.type(emailInput, 'test@test.com');
@@ -250,13 +260,13 @@ describe('LoginForm', () => {
         );
 
         render(
-            <MemoryRouter>
+            <LoginTestRouter>
                 <LoginForm />
-            </MemoryRouter>
+            </LoginTestRouter>
         );
 
         await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'test@test.com');
-        await userEvent.type(screen.getByLabelText(/contraseña/i), '123456');
+        await userEvent.type(screen.getByLabelText(/^contraseña$/i), '123456');
 
         const button = screen.getByRole('button', { name: /iniciar sesión/i });
         await userEvent.click(button);

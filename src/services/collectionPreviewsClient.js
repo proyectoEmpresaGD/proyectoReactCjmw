@@ -39,11 +39,10 @@ export async function fetchCollectionPreviewsByBrand({
     }
 
 
+    const base = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') || '';
     const response =
         await fetch(
-            `${import.meta.env
-                .VITE_API_BASE_URL
-            }/api/collections/previews/${encodeURIComponent(
+            `${base}/api/collections/previews/${encodeURIComponent(
                 brand
             )}`,
             {
@@ -64,6 +63,10 @@ export async function fetchCollectionPreviewsByBrand({
     const data =
         await response.json();
 
+
+    if (!data?.collections || typeof data.collections !== 'object' || Array.isArray(data.collections)) {
+        throw new Error(`Respuesta de previews no válida para ${brand}`);
+    }
 
     const previews =
         Object.fromEntries(
@@ -90,10 +93,9 @@ export async function fetchCollectionPreviewsByBrand({
         );
 
 
-    collectionPreviewCache.set(
-        brand,
-        previews
-    );
+    if (Object.values(previews).some(Boolean)) {
+        collectionPreviewCache.set(brand, previews);
+    }
 
 
     return previews;

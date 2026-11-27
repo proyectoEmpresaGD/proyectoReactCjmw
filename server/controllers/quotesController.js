@@ -1,21 +1,14 @@
 // controllers/quotesController.js
 import crypto from 'node:crypto';
-import path from 'node:path';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { PDFDocument } from 'pdf-lib';
 import { pdflibAddPlaceholder } from '@signpdf/placeholder-pdf-lib';
 import { SignPdf } from '@signpdf/signpdf';
 import { P12Signer } from '@signpdf/signer-p12';
 import forge from 'node-forge';
+import { z } from 'zod';
 
 import { QuotesModel } from '../models/Postgres/quotes.js';
-
-// === CONFIG ===
-// URL pública del backend para servir ficheros en DEV cuando no hay Blob token
-const API_PUBLIC = process.env.PUBLIC_API_BASE || `http://localhost:${process.env.PORT || 1234}`;
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // === HELPERS ===
 const sha256Hex = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -39,28 +32,12 @@ function getPemOrThrow() {
     return { keyPem, certPem };
 }
 
-/**
- * Normaliza el fichero recibido desde middleware (multer / express-fileupload / etc.)
- * Soporta:
- *  - file.buffer (multer memoryStorage)
- *  - file.data (express-fileupload)
- *  - file.path (si algún middleware deja el fichero en disco)
- */
-function getUploadedPdfBuffer(file) {
-    if (!file) return null;
-
-    if (file.buffer && Buffer.isBuffer(file.buffer)) return file.buffer;
-    if (file.buffer instanceof Uint8Array) return Buffer.from(file.buffer);
-
-    if (file.data && Buffer.isBuffer(file.data)) return file.data;
-    if (file.data instanceof Uint8Array) return Buffer.from(file.data);
-
-    if (typeof file.path === 'string' && file.path) {
-        return fs.readFileSync(file.path);
-    }
-
-    return null;
-}
+const quoteRef = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/);
+const quoteMetadata = z.object({
+    ref: quoteRef,
+    total: z.coerce.number().finite().nonnegative().optional(),
+    email: z.string().email().max(254).optional(),
+});
 
 // === PEM -> P12 (Buffer) ===
 function pemToP12Buffer({ keyPem, certPem, password = '' }) {
@@ -120,9 +97,13 @@ export class QuotesController {
      */
     async registerAndSign(req, res) {
         try {
-            const file = req.file || (req.files && req.files.file);
-            const { ref, total, email } = req.body || {};
-            if (!file || !ref) return res.status(400).json({ error: 'Missing file/ref' });
+            const file = req.file;
+            const metadata = quoteMetadata.safeParse(req.body);
+            if (!metadata.success || file?.mimetype !== 'application/pdf' ||
+                file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+                return res.status(400).json({ error: 'PDF o metadatos no válidos.' });
+            }
+            const { ref, total, email } = metadata.data;
 
             // 1) Firmar
             const signed = await signPdfBuffer(file.buffer);
@@ -132,7 +113,7 @@ export class QuotesController {
 
             // 3) Guardar metadatos (sin guardar el PDF en servidor)
             const filename = `${ref}.pdf`;
-            await QuotesModel.upsertMetadata({
+            const registered = await QuotesModel.insertMetadata({
                 ref,
                 sha256,
                 size: signed.byteLength,
@@ -141,6 +122,8 @@ export class QuotesController {
                 total: total ?? null,
                 email: email ?? null
             });
+
+            if (!registered) return res.status(409).json({ error: 'La referencia ya existe.' });
 
             // 4) Responder PDF como attachment
             const verifyUrl = `${process.env.PUBLIC_BASE_URL || ''}/verify/${encodeURIComponent(ref)}`;
@@ -152,8 +135,8 @@ export class QuotesController {
 
             return res.send(signed);
         } catch (e) {
-            console.error('[QuotesController.registerAndSign] ERROR:', e);
-            return res.status(500).json({ error: e.message });
+            console.error('[QuotesController.registerAndSign] ERROR:', e.code ?? e.name);
+            return res.status(500).json({ error: 'No se pudo procesar el presupuesto.' });
         }
     }
 
@@ -161,14 +144,15 @@ export class QuotesController {
     async getByRef(req, res) {
         try {
             const { ref } = req.params;
+            if (!quoteRef.safeParse(ref).success) return res.status(400).json({ error: 'Referencia no válida.' });
 
             const row = await QuotesModel.findByRef(ref);
             if (!row) return res.status(404).json({ error: 'Not found' });
 
             return res.json(row);
         } catch (e) {
-            console.error('[QuotesController.getByRef] ERROR:', e);
-            return res.status(500).json({ error: e.message });
+            console.error('[QuotesController.getByRef] ERROR:', e.code ?? e.name);
+            return res.status(500).json({ error: 'No se pudo procesar el presupuesto.' });
         }
     }
 }

@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { CartProvider } from "../CartContext";
 import { coleccionesPorMarca } from "../../Constants/constants";
 import { cdnUrl } from "../../Constants/cdn";
+import { fetchCollectionPreviewsByBrand } from "../../services/collectionPreviewsClient";
+import collectionPreviews from "../../../server/models/Postgres/data/collectionPreviews.json";
 
 const normalizeKey = (value) =>
   String(value || "")
@@ -16,191 +18,61 @@ const normalizeKey = (value) =>
     .replace(/[^A-Za-z0-9]/g, "")
     .toUpperCase();
 
-const CarruselColecciones = ({
-  imageUrl,
-  collectionName,
-}) => {
-  const [isLoaded, setIsLoaded] = useState(false);
+function getImageCandidates(apiImage, previews) {
+  const originals = (Array.isArray(previews) ? previews : [previews])
+    .filter((url) => typeof url === "string" && url.trim())
+    .map((url) => url.trim());
 
-  useEffect(() => {
-    setIsLoaded(false);
-  }, [imageUrl]);
+  return [...new Set([apiImage, ...originals.flatMap((url) => [cdnUrl(url), url])].filter(Boolean))];
+}
 
-  const hasImage = Boolean(imageUrl);
+function CarruselColecciones({ candidates, collectionName }) {
+  const [imageIndex, setImageIndex] = useState(0);
+  const imageUrl = candidates[imageIndex];
 
   return (
     <div className="relative w-full h-[35vh] sm:h-[45vh] bg-gray-100 rounded-xl overflow-hidden shadow-md group">
-      {!isLoaded && hasImage && (
-        <div className="absolute inset-0 z-0 bg-gradient-to-br from-gray-200 via-gray-300 to-gray-200 bg-[length:300%_300%] animate-pulse" />
-      )}
-
-      {hasImage ? (
+      {imageUrl && (
         <img
+          key={imageUrl}
           src={imageUrl}
-          alt={`Colección ${collectionName}`}
+          alt={collectionName}
           loading="lazy"
           decoding="async"
-          onLoad={() => setIsLoaded(true)}
-          onError={(event) => {
-            console.error(
-              "Error cargando imagen de colección:",
-              imageUrl
-            );
-
-            setIsLoaded(true);
-            event.currentTarget.style.display = "none";
-          }}
-          className={`
-                        object-cover
-                        w-full
-                        h-full
-                        transition-all
-                        duration-700
-                        ease-in-out
-                        ${isLoaded
-              ? "opacity-100 blur-0 scale-100"
-              : "opacity-0 blur-sm scale-105"
-            }
-                    `}
+          onError={() => setImageIndex(imageIndex + 1)}
+          className="object-cover w-full h-full"
         />
-      ) : (
-        <div className="flex items-center justify-center h-full text-center text-sm text-gray-500 px-4">
-          Imagen no disponible
-        </div>
       )}
     </div>
   );
-};
+}
 
 function ColeccionesMarcas({ marca }) {
   const { t } = useTranslation("coleccionesMarcas");
   const navigate = useNavigate();
-
-  const [imagenes, setImagenes] = useState({});
-
-  const colecciones = useMemo(
-    () => coleccionesPorMarca[marca] || [],
-    [marca]
-  );
-
-  const coleccionesNorm = useMemo(
-    () =>
-      new Map(
-        colecciones.map((coleccion) => [
-          normalizeKey(coleccion),
-          coleccion,
-        ])
-      ),
-    [colecciones]
-  );
+  const [previews, setPreviews] = useState(null);
+  const colecciones = coleccionesPorMarca[marca] || [];
+  const defaultPreviews = useMemo(() => new Map(
+    Object.entries(collectionPreviews[marca] || {}).map(([name, urls]) => [normalizeKey(name), urls])
+  ), [marca]);
 
   useEffect(() => {
-    if (!marca || colecciones.length === 0) {
-      setImagenes({});
-      return;
-    }
-
+    if (!marca) return;
     const controller = new AbortController();
 
-    const fetchPreviews = async () => {
-      try {
-        const url = `${import.meta.env.VITE_API_BASE_URL
-          }/api/collections/previews/${encodeURIComponent(
-            marca
-          )}`;
+    fetchCollectionPreviewsByBrand({ brand: marca, signal: controller.signal })
+      .then((images) => {
+        if (controller.signal.aborted) return;
+        setPreviews({ brand: marca, images: new Map(
+          Object.entries(images).filter(([, url]) => url).map(([name, url]) => [normalizeKey(name), url])
+        ) });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) console.warn(`Error cargando previews de ${marca}:`, error);
+      });
 
-        const response = await fetch(url, {
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(
-            `HTTP ${response.status}`
-          );
-        }
-
-        const data = await response.json();
-
-        /*
-         * Formato esperado:
-         *
-         * {
-         *   marca: "HAR",
-         *   collections: {
-         *      "BOHEMIAN": "url-preview.webp",
-         *      "HUSKY": "url-preview.webp"
-         *   }
-         * }
-         */
-
-        const byNormKey = {};
-
-        for (const [
-          nombreColeccion,
-          imageUrl,
-        ] of Object.entries(
-          data?.collections || {}
-        )) {
-          const key =
-            normalizeKey(nombreColeccion);
-
-          byNormKey[key] =
-            typeof imageUrl === "string" &&
-              imageUrl.trim()
-              ? imageUrl.trim()
-              : null;
-        }
-
-        const nextImages = {};
-
-        for (const [
-          normalizedName,
-          displayName,
-        ] of coleccionesNorm.entries()) {
-          const imageUrl =
-            byNormKey[normalizedName];
-
-          nextImages[displayName] =
-            imageUrl
-              ? cdnUrl(imageUrl)
-              : null;
-        }
-
-        if (!controller.signal.aborted) {
-          setImagenes(nextImages);
-        }
-      } catch (error) {
-        if (error?.name === "AbortError") {
-          return;
-        }
-
-        console.error(
-          `Error cargando previews de colecciones ${marca}:`,
-          error
-        );
-
-        if (!controller.signal.aborted) {
-          const emptyImages = {};
-
-          colecciones.forEach((coleccion) => {
-            emptyImages[coleccion] = null;
-          });
-
-          setImagenes(emptyImages);
-        }
-      }
-    };
-
-    fetchPreviews();
-
-    return () => {
-      controller.abort();
-    };
-  }, [
-    marca,
-    colecciones,
-    coleccionesNorm,
-  ]);
+    return () => controller.abort();
+  }, [marca]);
 
   const handleClick = (coleccion) => {
     navigate(
@@ -222,30 +94,32 @@ function ColeccionesMarcas({ marca }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 py-5">
-          {colecciones.map((coleccion) => (
-            <div
-              key={coleccion}
-              onClick={() =>
-                handleClick(coleccion)
-              }
-              className="relative group cursor-pointer transition-transform duration-300 ease-in-out transform hover:scale-105 hover:shadow-lg rounded-lg overflow-hidden w-full"
-            >
-              <div className="absolute inset-0 z-20 flex items-center justify-center group-hover:bg-black/10 transition duration-300">
-                <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-white text-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] transition-transform duration-300 group-hover:scale-105">
-                  {coleccion}
-                </h2>
-              </div>
+          {colecciones.map((coleccion) => {
+            const name = normalizeKey(coleccion);
+            const apiImage = previews?.brand === marca ? previews.images.get(name) : null;
+            const candidates = getImageCandidates(apiImage, defaultPreviews.get(name));
+            return (
+              <div
+                key={coleccion}
+                onClick={() =>
+                  handleClick(coleccion)
+                }
+                className="relative group cursor-pointer transition-transform duration-300 ease-in-out transform hover:scale-105 hover:shadow-lg rounded-lg overflow-hidden w-full"
+              >
+                <div className="absolute inset-0 z-20 flex items-center justify-center group-hover:bg-black/10 transition duration-300">
+                  <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-white text-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] transition-transform duration-300 group-hover:scale-105">
+                    {coleccion}
+                  </h2>
+                </div>
 
-              <CarruselColecciones
-                imageUrl={
-                  imagenes[coleccion]
-                }
-                collectionName={
-                  coleccion
-                }
-              />
-            </div>
-          ))}
+                <CarruselColecciones
+                  key={JSON.stringify(candidates)}
+                  candidates={candidates}
+                  collectionName={coleccion}
+                />
+              </div>
+            );
+          })}
         </div>
       </div>
     </CartProvider>

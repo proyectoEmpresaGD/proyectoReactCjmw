@@ -1,3 +1,4 @@
+import { postgresOptions } from '../../config/postgres.js';
 /**
  * ProductModel
  * ------------
@@ -16,12 +17,16 @@ import {
 
 dotenv.config();
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production'
-    ? { rejectUnauthorized: false }
-    : false,
-});
+const pool = new pg.Pool(postgresOptions());
+
+const publicProductFields = `
+  codprodu, desprodu, nombre, codfamil, codsubfamil, codmarca, codtipo, codcatprodu,
+  tipo, estilo, uso, coleccion, tonalidad, colorprincipal, colorfondo, composicion,
+  martindale, mantenimiento, gramaje, ancho, repminhor, repminver, normativa,
+  direcciontela, paisorigen, especificaciones, urlimagen, imagepreview
+`.trim().split(/,\s*/);
+const catalogColumns = publicProductFields.join(', ');
+const aliasedCatalogColumns = publicProductFields.map((field) => `p.${field}`).join(', ');
 
 export class ProductModel {
   // ---------------------------------------------------------------------------
@@ -530,7 +535,7 @@ export class ProductModel {
 
     const sql = `
       SELECT
-        p.*,
+        ${aliasedCatalogColumns},
         tp."pvp" AS "precioMetro"
 
       FROM productos p
@@ -587,7 +592,7 @@ export class ProductModel {
         requiredLimit
       ) {
         let query =
-          'SELECT DISTINCT ON ("nombre") * ' +
+          `SELECT DISTINCT ON ("nombre") ${catalogColumns} ` +
           'FROM productos ' +
           'WHERE "nombre" IS NOT NULL ' +
           'AND "nombre" <> \'\' ' +
@@ -637,6 +642,7 @@ export class ProductModel {
           exclusion.values.length;
 
         query += `
+          ORDER BY "nombre", "codprodu"
           LIMIT $${index++}
           OFFSET $${index++}
         `;
@@ -747,7 +753,7 @@ export class ProductModel {
 
     const sql = `
       SELECT
-        p.*,
+        ${aliasedCatalogColumns},
         tp."pvp" AS "precioMetro"
 
       FROM productos p
@@ -813,7 +819,7 @@ export class ProductModel {
       this.getPublicCatalogClause();
 
     const query = `
-      SELECT *
+      SELECT ${catalogColumns}
       FROM productos
 
       WHERE "codfamil" = $1
@@ -849,7 +855,7 @@ export class ProductModel {
       this.getPublicCatalogClause();
 
     let query =
-      'SELECT DISTINCT ON ("nombre") * ' +
+      `SELECT DISTINCT ON ("nombre") ${catalogColumns} ` +
       'FROM productos ' +
       'WHERE "nombre" IS NOT NULL ' +
       'AND "nombre" <> \'\' ' +
@@ -990,7 +996,7 @@ export class ProductModel {
       SELECT DISTINCT ON (
         p.nombre
       )
-        p.*
+        ${aliasedCatalogColumns}
 
       FROM productos p
 
@@ -1071,7 +1077,7 @@ export class ProductModel {
       SELECT DISTINCT ON (
         p.nombre
       )
-        p.*
+        ${aliasedCatalogColumns}
 
       FROM productos p
 
@@ -1143,7 +1149,7 @@ export class ProductModel {
       SELECT DISTINCT ON (
         p.nombre
       )
-        p.*
+        ${aliasedCatalogColumns}
 
       FROM productos p
 
@@ -1308,7 +1314,7 @@ export class ProductModel {
       SELECT DISTINCT ON (
         "nombre"
       )
-        *,
+        ${catalogColumns},
         TRUE AS "isChristmas"
 
       FROM productos
@@ -1391,7 +1397,7 @@ export class ProductModel {
 
     const baseSql = `
       SELECT
-        *,
+        ${catalogColumns},
 
         similarity(
           unaccent(
@@ -1957,7 +1963,7 @@ export class ProductModel {
       SELECT DISTINCT ON (
         p.nombre
       )
-        p.*
+        ${aliasedCatalogColumns}
 
       FROM productos p
 
@@ -2065,7 +2071,7 @@ export class ProductModel {
             SELECT DISTINCT ON (
               p.nombre
             )
-              p.*
+              ${aliasedCatalogColumns}
 
             FROM productos p
 
@@ -4490,7 +4496,7 @@ export class ProductModel {
             key,
             index
           ) =>
-            `"${key}" = $${index + 2}`
+            `${pg.escapeIdentifier(key)} = $${index + 2}`
         )
         .join(', ');
 

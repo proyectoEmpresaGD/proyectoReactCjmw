@@ -1,3 +1,4 @@
+import { postgresOptions } from '../config/postgres.js';
 /** Para programadores de tareas / serverless: ejecuta UNA pasada y termina. */
 import dotenv from "dotenv";
 import pg from "pg";
@@ -9,10 +10,7 @@ if (!process.env.DATABASE_URL) {
     console.error("Falta DATABASE_URL");
     process.exitCode = 1;
 } else {
-    const pool = new pg.Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
-    });
+    const pool = new pg.Pool(postgresOptions());
     try {
         const result = await syncStoreGeographyOnce({ pool });
         console.log("Resultado de geografía:", result);

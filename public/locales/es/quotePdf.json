@@ -1,4 +1,5 @@
 {
+    "unsigned": {"suffix": "estimacion", "subject": "Estimación sin firma digital · Referencia {{ref}}"},
     "header": {
         "title": "Presupuesto de confección",
         "date": "Fecha",

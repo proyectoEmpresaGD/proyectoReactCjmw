@@ -26,14 +26,15 @@
     "axios": "^1.6.8",
     "clsx": "^2.1.0",
     "crypto-js": "^4.2.0",
+    "dompurify": "^3.5.0",
     "flowbite": "^2.3.0",
     "flowbite-react": "^0.8.0",
     "framer-motion": "^11.0.28",
     "html2canvas": "^1.4.1",
     "html2pdf.js": "^0.14.0",
-    "i18next": "^25.3.1",
+    "i18next": "^27.2.9",
     "i18next-browser-languagedetector": "^8.2.0",
-    "i18next-http-backend": "^3.0.2",
+    "i18next-http-backend": "^4.1.2",
     "intersection-observer": "^0.12.2",
     "js-cookie": "^3.0.5",
     "jsonwebtoken": "^9.0.2",
@@ -64,8 +65,7 @@
     "three": "^0.183.1",
     "tw-elements": "^2.0.0",
     "uuid": "^11.1.1",
-    "yet-another-react-lightbox": "^3.23.2",
-    "zod": "^3.23.8"
+    "yet-another-react-lightbox": "^3.23.2"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

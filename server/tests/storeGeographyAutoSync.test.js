@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { retryDelayMs, classifyStore, syncStoreGeographyOnce } from "../services/storeGeographyAutoSync.js";
+import { retryDelayMs, classifyStore, prepareGeoSchema, syncStoreGeographyOnce } from "../services/storeGeographyAutoSync.js";
 
 const noLogs = { info() {}, warn() {}, error() {} };
 
@@ -181,4 +181,17 @@ test("Las ubicaciones no clasificables no se asignan a un país inventado", asyn
     await assert.rejects(() => classifyStore({ id: 89, lat: 1, lng: 1 }, {
         reverse: async () => ({ pais: "Francia", provincia: null }),
     }), /país y provincia/);
+});
+
+
+test("Comprueba tablas de geografía en PostgreSQL antes de sincronizar", async () => {
+    const configured = {
+        async query(sql) {
+            assert.match(sql, /to_regclass/);
+            return { rows: [{ disponible: true }] };
+        },
+    };
+    await prepareGeoSchema(configured);
+    const missing = { async query() { return { rows: [{ disponible: false }] }; } };
+    await assert.rejects(prepareGeoSchema(missing), /Faltan tablas geográficas/);
 });

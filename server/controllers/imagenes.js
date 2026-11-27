@@ -15,8 +15,8 @@ export class ImagenController {
     async getAll(req, res) {
         try {
             const { empresa, ejercicio, limit, page } = req.query;
-            const limitParsed = parseInt(limit, 10) || 10;
-            const pageParsed = parseInt(page, 10) || 1;
+            const limitParsed = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+            const pageParsed = Math.min(1000, Math.max(1, parseInt(page, 10) || 1));
             const offset = (pageParsed - 1) * limitParsed;
             const images = await ImagenModel.getAll({ empresa, ejercicio, limit: limitParsed, offset, res });
 
@@ -99,9 +99,9 @@ export class ImagenController {
         try {
             const validationResult = validateImagen(req.body);
             if (!validationResult.success) {
-                return res.status(400).json({ error: validationResult.error.errors });
+                return res.status(400).json({ error: validationResult.error.issues });
             }
-            const newImage = await ImagenModel.create({ input: req.body, res });
+            const newImage = await ImagenModel.create({ input: validationResult.data, res });
             res.status(201).json(newImage);
         } catch (error) {
             res.status(400).json({ error: error.message });
@@ -114,9 +114,12 @@ export class ImagenController {
             const { codprodu, codclaarchivo } = req.params;
             const validationResult = validatePartialImagen(req.body);
             if (!validationResult.success) {
-                return res.status(400).json({ error: validationResult.error.errors });
+                return res.status(400).json({ error: validationResult.error.issues });
             }
-            const updatedImage = await ImagenModel.update({ codprodu, codclaarchivo, input: req.body, res });
+            if (Object.keys(validationResult.data).length === 0) {
+                return res.status(400).json({ error: 'Indica algún campo para actualizar.' });
+            }
+            const updatedImage = await ImagenModel.update({ codprodu, codclaarchivo, input: validationResult.data, res });
             if (updatedImage) {
                 res.json(updatedImage);
             } else {

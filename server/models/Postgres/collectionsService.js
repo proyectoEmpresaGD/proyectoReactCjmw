@@ -300,39 +300,40 @@ function maybeCdn(url) {
     }
 }
 
-export async function getCollectionPreviewsForBrand(marca) {
-    const { brandIndex } =
-        await loadCollectionPreviews();
+function resolveCollectionPreview(images) {
+    const previewImage = Array.isArray(images)
+        ? images.find(image => typeof image === 'string' && image.trim())
+        : images;
 
-    const brand =
-        brandIndex[marca] || {};
-
-    const result = {};
-
-    for (const [collectionName, images] of Object.entries(brand)) {
-        const previewImage =
-            Array.isArray(images)
-                ? images.find(
-                    (image) =>
-                        typeof image === 'string' &&
-                        image.trim()
-                )
-                : typeof images === 'string'
-                    ? images
-                    : null;
-
-        if (!previewImage) {
-            result[collectionName] = null;
-            continue;
-        }
-
-        result[collectionName] =
-            maybeCdn(
-                toAbsoluteUrl(previewImage)
-            );
+    if (typeof previewImage !== 'string' || !previewImage.trim()) {
+        return null;
     }
 
-    return result;
+    return maybeCdn(toAbsoluteUrl(previewImage.trim()));
+}
+
+export async function getCollectionPreviewsForBrand(marca) {
+    const { brandIndex } = await loadCollectionPreviews();
+    const brand = brandIndex[marca] || {};
+
+    return Object.fromEntries(
+        Object.entries(brand).map(([collectionName, images]) => [
+            collectionName,
+            resolveCollectionPreview(images),
+        ])
+    );
+}
+
+export async function getCollectionPreviewImages(collections) {
+    if (!collections.length) return [];
+
+    const { brandIndexNorm } = await loadCollectionPreviews();
+
+    return collections.map(({ marca, coleccion }) => {
+        const brand = String(marca ?? '').trim().toUpperCase();
+        const key = normalizeKey(coleccion);
+        return resolveCollectionPreview(brandIndexNorm[brand]?.[key]);
+    });
 }
 
 // --------- API del modelo ----------

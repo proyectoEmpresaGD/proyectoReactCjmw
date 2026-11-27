@@ -26,7 +26,7 @@ export class AuthController {
       const { email, password } = req.body ?? {};
       const identifier = String(email ?? '').trim();
 
-      if (!identifier || !password) {
+      if (!identifier || identifier.length > 255 || typeof password !== 'string' || !password || password.length > 4096) {
         return res.status(400).json({
           ok: false,
           message: 'El correo y la contraseña son obligatorios.',
@@ -368,7 +368,7 @@ export class AuthController {
       const { email } = req.body ?? {};
       const normalizedEmail = this.normalizeEmail(email);
 
-      if (!normalizedEmail) {
+      if (typeof email !== 'string' || !normalizedEmail || normalizedEmail.length > 255) {
         return res.status(400).json({
           ok: false,
           message: 'El correo es obligatorio.',
@@ -409,6 +409,7 @@ export class AuthController {
   async passwordResetEntry(req, res) {
     try {
       const { token } = req.params;
+      if (!/^[a-f0-9]{64}$/.test(token)) return res.redirect(`${process.env.FRONTEND_URL}/#/login`);
 
       const account = await this.authModel.findByPasswordResetToken(token);
 
@@ -442,19 +443,19 @@ export class AuthController {
   async resetPassword(req, res) {
     try {
       const { password } = req.body ?? {};
-      const token = req.cookies.password_reset_session;
+      const token = req.cookies?.password_reset_session;
 
-      if (!token) {
+      if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
         return res.status(400).json({
           ok: false,
           message: 'Token inválido.',
         });
       }
 
-      if (!password || String(password).trim().length < 8) {
+      if (typeof password !== 'string' || password.trim().length < 8 || Buffer.byteLength(password) > 72) {
         return res.status(400).json({
           ok: false,
-          message: 'La contraseña debe tener al menos 8 caracteres.',
+          message: 'La contraseña debe tener al menos 8 caracteres y ocupar como máximo 72 bytes.',
         });
       }
 
@@ -483,8 +484,8 @@ export class AuthController {
 
       const passwordHash = await bcrypt.hash(password, 10);
 
-      await this.authModel.updatePassword(account.id, passwordHash);
-      await this.authModel.clearPasswordReset(account.id);
+      const updated = await this.authModel.consumePasswordReset(account.id, token, passwordHash);
+      if (!updated) return res.status(400).json({ ok: false, message: 'Token inválido o expirado.' });
 
       res.clearCookie('password_reset_session', {
         httpOnly: true,

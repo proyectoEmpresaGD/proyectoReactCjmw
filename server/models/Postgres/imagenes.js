@@ -1,15 +1,10 @@
+import { postgresOptions } from '../../config/postgres.js';
 import pg from 'pg';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl:
-        process.env.NODE_ENV === 'production'
-            ? { rejectUnauthorized: false }
-            : false,
-});
+const pool = new pg.Pool(postgresOptions());
 
 function asIsUrl(value) {
     if (value == null) {
@@ -637,7 +632,7 @@ export class ImagenModel {
             )
                 .map(
                     (key, index) =>
-                        `"${key}" = $${index + 3}`
+                        `${pg.escapeIdentifier(key)} = $${index + 3}`
                 )
                 .join(', ');
 

@@ -29,12 +29,13 @@ function getCookieOptions() {
 
 export function signCustomerToken(payload) {
   return jwt.sign(payload, getJwtSecret(), {
+    algorithm: 'HS256',
     expiresIn: process.env.JWT_EXPIRES_IN || DEFAULT_EXPIRATION,
   });
 }
 
 export function verifyCustomerToken(token) {
-  return jwt.verify(token, getJwtSecret());
+  return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
 }
 
 export function setAuthCookie(res, token) {

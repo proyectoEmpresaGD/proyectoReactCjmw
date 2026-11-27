@@ -33,7 +33,7 @@
         {
           "title": "Una cita con el diseño en París",
           "paragraphs": [
-            "Paris Déco Off reunirá del 13 al 16 de enero de 2027 a firmas internacionales y profesionales de la decoración en París. Un encuentro para descubrir propuestas, intercambiar ideas y acercarse al universo de los tejidos y el diseño de interiores."
+            "Paris Déco Off reunirá del 13 al 16 de enero de 2027 a marcas internacionales y profesionales de la decoración en París. Un encuentro para descubrir propuestas, intercambiar ideas y acercarse al universo de los tejidos y el diseño de interiores."
           ]
         },
         {
@@ -53,6 +53,46 @@
       ],
       "address": "19 Rue de Seine, 75006, Paris",
       "mapsUrl": "https://www.google.com/maps/place/19+Rue+de+Seine,+75006+Paris,+Francia/@48.8564971,2.3340275,17z/data=!4m6!3m5!1s0x47e66e2762c54edb:0x236d93599947e1ea!8m2!3d48.8564875!4d2.3368043!16s%2Fg%2F11b8v7y2p7?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D"
+    },
+    "intergift2027": {
+      "title": "Intergift 2027 · Madrid",
+      "category": "Ferias · Interiorismo y decoración",
+      "dateLabel": "3–6 de febrero de 2027",
+      "location": "IFEMA MADRID · Madrid, España",
+      "excerpt": "Intergift reúne en Madrid a profesionales de la edición textil, el interiorismo y la decoración. Una cita para descubrir tendencias, materiales y nuevas propuestas para los espacios.",
+      "fairLabel": "Próxima cita profesional",
+      "fairTitle": "Intergift 2027",
+      "linkLabel": "WEB OFICIAL INTERGIFT",
+      "visitNote": "IFEMA MADRID · Av. del Partenón, 5, 28042 Madrid. Horario: 10:00–19:00 h.",
+      "imageAlts": [
+        "Ambiente decorativo con tejidos BASSARI",
+        "Detalle de decoración y textiles BASSARI"
+      ],
+      "imageNote": "Imágenes de ambientes BASSARI, no fotografías de Intergift 2027.",
+      "closing": "Descubre Intergift 2027 y las tendencias que darán forma a nuevos espacios.",
+      "sections": [
+        {
+          "title": "El diseño se encuentra en Madrid",
+          "paragraphs": [
+            "Del 3 al 6 de febrero de 2027, IFEMA MADRID acogerá Intergift, la feria internacional del regalo y la decoración que conecta a marcas y profesionales del sector."
+          ]
+        },
+        {
+          "title": "Textiles, materiales e interiorismo",
+          "paragraphs": [
+            "La feria reúne propuestas de editores textiles, soluciones para el interiorismo, decoración y diseño de hogar. Un espacio para conocer tendencias y descubrir nuevas formas de dar personalidad a los interiores."
+          ]
+        },
+        {
+          "title": "Planifica tu visita",
+          "paragraphs": [
+            "Intergift tendrá lugar en IFEMA MADRID, del 3 al 6 de febrero de 2027, de 10:00 a 19:00 h. Consulta en la web oficial los accesos, las entradas y las novedades del programa.",
+            "La ubicación de un posible espacio expositivo de CJM Group se comunicará cuando esté confirmada."
+          ]
+        }
+      ],
+      "address": "Av. del Partenón, 5, 28042 Madrid, España",
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=IFEMA+Madrid+Av+del+Partenon+5"
     }
   },
   "pauseGallery": "Pausar carrusel",

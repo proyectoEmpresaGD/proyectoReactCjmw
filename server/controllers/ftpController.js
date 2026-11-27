@@ -1,12 +1,12 @@
-import { getRandomImageUrl } from '../models/Postgres/ftpService.js';
+import { getRandomImageUrl, isFtpPathSegment } from '../models/Postgres/ftpService.js';
 
 
 
 export class FtpController {
     async getImageFromFtp(req, res) {
         const { marca, coleccion } = req.query;
-        if (!marca || !coleccion) {
-            return res.status(400).json({ error: 'Parámetros "marca" y "coleccion" son requeridos.' });
+        if (![marca, coleccion].every(isFtpPathSegment)) {
+            return res.status(400).json({ error: 'Parámetros "marca" y "coleccion" deben identificar carpetas válidas.' });
         }
         try {
             const imageUrl = await getRandomImageUrl({ marca, coleccion });

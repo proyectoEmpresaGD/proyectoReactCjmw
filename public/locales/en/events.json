@@ -53,6 +53,46 @@
       ],
       "address": "19 Rue de Seine, 75006, Paris",
       "mapsUrl": "https://www.google.com/maps/place/19+Rue+de+Seine,+75006+Paris,+Francia/@48.8564971,2.3340275,17z/data=!4m6!3m5!1s0x47e66e2762c54edb:0x236d93599947e1ea!8m2!3d48.8564875!4d2.3368043!16s%2Fg%2F11b8v7y2p7?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D"
+    },
+    "intergift2027": {
+      "title": "Intergift 2027 · Madrid",
+      "category": "Trade fairs · Interior design and decoration",
+      "dateLabel": "3–6 February 2027",
+      "location": "IFEMA MADRID · Madrid, Spain",
+      "excerpt": "Intergift brings together textile editors, interior designers and decoration professionals in Madrid. A place to explore trends, materials and fresh ideas for interiors.",
+      "fairLabel": "Upcoming trade event",
+      "fairTitle": "Intergift 2027",
+      "linkLabel": "OFFICIAL INTERGIFT WEBSITE",
+      "visitNote": "IFEMA MADRID · Av. del Partenón, 5, 28042 Madrid. Hours: 10:00–19:00.",
+      "imageAlts": [
+        "Interior setting featuring BASSARI fabrics",
+        "BASSARI decorative fabrics and textures"
+      ],
+      "imageNote": "BASSARI interior images, not photographs of Intergift 2027.",
+      "closing": "Explore Intergift 2027 and the ideas shaping tomorrow’s interiors.",
+      "sections": [
+        {
+          "title": "Design meets in Madrid",
+          "paragraphs": [
+            "From 3 to 6 February 2027, IFEMA MADRID will host Intergift, the international decoration and gift trade fair connecting brands with industry professionals."
+          ]
+        },
+        {
+          "title": "Textiles, materials and interiors",
+          "paragraphs": [
+            "The fair features textile editors, interior design solutions, decoration and home design. An opportunity to discover new trends and approaches to creating distinctive spaces."
+          ]
+        },
+        {
+          "title": "Plan your visit",
+          "paragraphs": [
+            "Intergift takes place at IFEMA MADRID from 3 to 6 February 2027, 10:00–19:00. Check the official website for access, registration and programme updates.",
+            "Any CJM Group stand location will be announced once confirmed."
+          ]
+        }
+      ],
+      "address": "Av. del Partenón, 5, 28042 Madrid, Spain",
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=IFEMA+Madrid+Av+del+Partenon+5"
     }
   },
   "pauseGallery": "Pause carousel",

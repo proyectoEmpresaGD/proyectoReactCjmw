@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+
+const hashResetToken = (token) => 'sha256:' + createHash('sha256').update(token).digest('hex');
+
 const normalizeEmail = (value = '') =>
   String(value).trim().toLowerCase();
 
@@ -156,6 +160,7 @@ export class AuthModel {
           approved_by,
           denied_at,
           denied_by,
+          password_reset_used_at,
           last_login_at,
           created_at,
           updated_at
@@ -185,6 +190,7 @@ export class AuthModel {
           approved_by,
           denied_at,
           denied_by,
+          password_reset_used_at,
           last_login_at,
           created_at,
           updated_at
@@ -275,11 +281,10 @@ export class AuthModel {
       SET password_reset_token = $1,
           password_reset_expires_at = $2,
           password_reset_requested_at = NOW(),
-          password_reset_used_at = NULL,
           updated_at = NOW()
       WHERE id = $3
     `,
-      [token, expires, accountId]
+      [hashResetToken(token), expires, accountId]
     );
   }
 
@@ -288,44 +293,31 @@ export class AuthModel {
       `
       SELECT *
       FROM customer_accounts
-      WHERE password_reset_token = $1
+      WHERE password_reset_token IN ($1, $2) AND password_reset_expires_at > NOW()
       LIMIT 1
     `,
-      [token]
+      [hashResetToken(token), token]
     );
 
     return rows[0] ?? null;
   }
 
-  async updatePassword(accountId, passwordHash) {
-    await this.pool.query(
+  async consumePasswordReset(accountId, token, passwordHash) {
+    const { rowCount } = await this.pool.query(
       `
       UPDATE customer_accounts
       SET password_hash = $1,
-          updated_at = NOW()
-      WHERE id = $2
-    `,
-      [passwordHash, accountId]
-    );
-  }
-
-  async clearPasswordReset(accountId) {
-    await this.pool.query(
-      `
-      UPDATE customer_accounts
-      SET password_reset_token = NULL,
+          password_reset_token = NULL,
           password_reset_expires_at = NULL,
           password_reset_requested_at = NULL,
           password_reset_used_at = NOW(),
           updated_at = NOW()
-      WHERE id = $1
-    `,
-      [accountId]
+      WHERE id = $2
+        AND password_reset_token IN ($3, $4)
+        AND password_reset_expires_at > NOW()
+      `,
+      [passwordHash, accountId, hashResetToken(token), token]
     );
+    return rowCount === 1;
   }
-
 }
-
-
-
-export { normalizeEmail, normalizeNif };

@@ -1,3 +1,7 @@
+import { getCollectionPreviewImages } from './collectionsService.js';
+
+const libraryProductType = /\b(?:PERCHA|LIBRO|CARR[EÉ]\s+GAME)\b/gi;
+
 export class ClientAreaModel {
     constructor(pool) {
         this.pool = pool;
@@ -388,9 +392,19 @@ export class ClientAreaModel {
             );
 
 
+        const collectionImages = await getCollectionPreviewImages(
+            pageRows.map(({ codmarca, desprodu }) => ({
+                marca: codmarca,
+                coleccion: String(desprodu ?? '').replace(libraryProductType, ' ').trim(),
+            }))
+        ).catch(error => {
+            console.warn('No se pudieron cargar las imágenes de colección de Mi biblioteca.', error.code ?? error.name);
+            return [];
+        });
+
         const library =
             pageRows.map(
-                item => {
+                (item, index) => {
                     const {
                         total_catalogos,
                         total_libros,
@@ -402,6 +416,8 @@ export class ClientAreaModel {
 
                     return {
                         ...product,
+
+                        imagen: collectionImages[index] ?? product.imagen,
 
                         cantidad_total:
                             Number(
