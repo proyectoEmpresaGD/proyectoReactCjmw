@@ -706,7 +706,7 @@ export default function LibrarySection() {
 
                 if (
                     distanceToBottom >
-                    300
+                    700
                 ) {
                     return;
                 }
