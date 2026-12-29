@@ -1,0 +1,146 @@
+/* Distintivos de prestaciones sobre la fotografía del catálogo. */
+.cjmw-special-icons {
+    position: absolute;
+    z-index: 10;
+    inset-inline: 8px;
+    bottom: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 5px;
+    pointer-events: none;
+}
+
+.cjmw-special-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 29px;
+    height: 29px;
+    padding: 3px 4px;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    cursor: help;
+    pointer-events: auto;
+    transition: box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.cjmw-special-icon-image {
+    display: block;
+    height: 21px;
+    width: auto;
+    max-width: 32px;
+    object-fit: contain;
+    transition: transform 200ms ease;
+}
+
+.cjmw-special-icon-label {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: calc(100% + 7px);
+    width: max-content;
+    max-width: 100%;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    background: #202b36;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.24);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.015em;
+    text-align: start;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 180ms ease, transform 180ms ease, visibility 180ms;
+}
+
+/* En pantallas táctiles el toque enfoca el distintivo y muestra su nombre. */
+.cjmw-special-icon:focus {
+    border-color: #26659e;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.24);
+}
+
+.cjmw-special-icon:focus-visible {
+    outline: 2px solid #26659e;
+    outline-offset: 2px;
+}
+
+.cjmw-special-icon:focus .cjmw-special-icon-label {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cjmw-special-icon:focus:not(:focus-visible):not(:hover) .cjmw-special-icon-label {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(4px);
+    }
+
+    .cjmw-special-icons:has(.cjmw-special-icon:hover) .cjmw-special-icon:focus:not(:hover) .cjmw-special-icon-label {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(4px);
+    }
+
+    .cjmw-special-icon:hover {
+        border-color: #26659e;
+        box-shadow: 0 5px 15px rgba(15, 23, 42, 0.28);
+    }
+
+    .cjmw-special-icon:hover .cjmw-special-icon-image {
+        transform: scale(1.09);
+    }
+
+    .cjmw-special-icon:hover .cjmw-special-icon-label {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+    }
+}
+
+@media (min-width: 640px) {
+    .cjmw-special-icons {
+        inset-inline: 10px;
+        bottom: 10px;
+        gap: 6px;
+    }
+
+    .cjmw-special-icon {
+        min-width: 36px;
+        height: 36px;
+        padding: 4px 5px;
+        border-radius: 10px;
+    }
+
+    .cjmw-special-icon-image {
+        height: 26px;
+        max-width: 42px;
+    }
+
+    .cjmw-special-icon-label {
+        font-size: 12px;
+        padding: 7px 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cjmw-special-icon,
+    .cjmw-special-icon-image,
+    .cjmw-special-icon-label {
+        transition: none;
+    }
+
+    .cjmw-special-icon:hover .cjmw-special-icon-image {
+        transform: none;
+    }
+}

@@ -1,8 +1,8 @@
 {
     "touchToView": "Toca para ver",
     "noProductsFound": "No se encontraron productos",
-    "searchPlaceholder": "Busca por nombre, color o colección...",
-    "minChars": "Escribe al menos 3 caracteres para buscar",
+    "searchPlaceholder": "Busca por nombre, color, uso o característica...",
+    "minChars": "Escribe al menos 2 caracteres para buscar",
     "sortBy": "Ordenar",
     "sortAsc": "A → Z",
     "sortDesc": "Z → A",
@@ -48,5 +48,10 @@
         "holidayMaxDiscount": "Hasta -{{maxDiscount}}%",
         "holidayShowAll": "Ver todos los productos",
         "holidayShowOnly": "Ver solo Especial Navidad"
+    },
+    "emptyResults": {
+        "title": "No se han encontrado resultados",
+        "description": "Prueba con otros términos de búsqueda o elimina los filtros para descubrir nuestro catálogo.",
+        "action": "Ver todos los productos"
     }
 }

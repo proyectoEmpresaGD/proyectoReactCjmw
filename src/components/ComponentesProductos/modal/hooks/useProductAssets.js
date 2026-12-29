@@ -111,7 +111,7 @@ export function useProductAssets({
     const [brandBase64, setBrandBase64] = useState({});
 
     const [pdfLogo, setPdfLogo] = useState('');
-    const [pdfProductImage, setPdfProductImage] = useState('');
+    const [pdfImageResult, setPdfImageResult] = useState(null);
 
     const codProdu = selectedProduct?.codprodu;
     const codMarca = selectedProduct?.codmarca;
@@ -174,16 +174,27 @@ export function useProductAssets({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [codProdu]);
 
+    const pdfImageUrl = selectedProduct?.imageBuena || selectedProduct?.imageBaja || '';
     useEffect(() => {
-        if (!selectedProduct) return;
+        let cancelled = false;
+        if (codMarca) getLogoBase64(codMarca).then(value => {
+            if (!cancelled) setPdfLogo(value);
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [codMarca]);
 
-        if (codMarca) {
-            getLogoBase64(codMarca).then(setPdfLogo).catch(() => { });
-        }
-
-        const url = selectedProduct.imageBuena || selectedProduct.imageBaja;
-        if (url) toBase64(url).then(setPdfProductImage).catch(() => { });
-    }, [selectedProduct, codMarca]);
+    useEffect(() => {
+        if (!pdfImageUrl) return;
+        let cancelled = false;
+        toBase64(pdfImageUrl).then(value => {
+            if (!cancelled) setPdfImageResult({ code: codProdu, url: pdfImageUrl, value });
+        }).catch(() => {
+            if (!cancelled) setPdfImageResult({ code: codProdu, url: pdfImageUrl, value: '' });
+        });
+        return () => { cancelled = true; };
+    }, [codProdu, pdfImageUrl]);
+    const pdfReady = Boolean(pdfImageUrl && pdfImageResult?.code === codProdu && pdfImageResult?.url === pdfImageUrl);
+    const pdfProductImage = pdfReady ? pdfImageResult.value : '';
 
     return {
         usoBase64,
@@ -192,5 +203,6 @@ export function useProductAssets({
         brandBase64,
         pdfLogo,
         pdfProductImage,
+        pdfReady,
     };
 }

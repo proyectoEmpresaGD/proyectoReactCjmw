@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import Zoom from 'react-medium-image-zoom';
 import 'react-medium-image-zoom/dist/styles.css';
 import InnerImageZoom from 'react-inner-image-zoom';
@@ -8,6 +9,8 @@ import 'yet-another-react-lightbox/styles.css';
 
 const ProductImageViewer = ({
     selectedImage,
+    fallbackImage,
+    mediaPending = false,
     alt,
     t,
 
@@ -41,59 +44,46 @@ const ProductImageViewer = ({
     const imageContainerRef = useRef(null);
 
     // La imagen que realmente se renderiza (se mantiene la anterior hasta que cargue la nueva)
-    const [displayImage, setDisplayImage] = useState(requestedImage);
+    const [imageFrame, setImageFrame] = useState({ src: null, previous: null, revision: 0 });
+    const displayImage = imageFrame.src;
+    const reduceMotion = useReducedMotion();
 
     const [imageAspectRatio, setImageAspectRatio] = useState(null); // height / width
     const [containerHeight, setContainerHeight] = useState(null);
 
-    // Sincroniza el estado inicial (por si entra null -> url o cambios rápidos)
+    // Mantener la imagen anterior hasta que la nueva esté descargada y decodificada.
     useEffect(() => {
-        if (requestedImage && !displayImage) {
-            setDisplayImage(requestedImage);
-        }
-        if (!requestedImage) {
-            setDisplayImage(null);
-            setImageAspectRatio(null);
-            setContainerHeight(null);
-        }
-    }, [requestedImage, displayImage]);
-
-    // Precarga la imagen solicitada; solo cuando está cargada:
-    // 1) calcula ratio, 2) actualiza altura, 3) hace swap de displayImage
-    useEffect(() => {
-        if (!requestedImage) return;
-
-        // Si es la misma que ya está mostrada, no recargues
-        if (requestedImage === displayImage && imageAspectRatio) return;
-
+        if (!requestedImage || mediaPending) return;
         let cancelled = false;
-
         const img = new Image();
-        img.src = requestedImage;
-
-        img.onload = () => {
+        const commit = async () => {
+            try { await img.decode(); } catch { /* Algunos formatos no admiten decode. */ }
             if (cancelled) return;
-
             if (img.naturalWidth && img.naturalHeight) {
                 setImageAspectRatio(img.naturalHeight / img.naturalWidth);
             }
-
-            // Swap solo cuando ya cargó (evita flash blanco)
-            setDisplayImage(requestedImage);
+            setImageFrame(previous => {
+                if (previous.src === requestedImage) return previous;
+                return {
+                    src: requestedImage,
+                    previous: reduceMotion ? null : previous.src,
+                    revision: previous.revision + 1,
+                };
+            });
         };
-
+        img.onload = commit;
         img.onerror = () => {
-            if (cancelled) return;
-            // Si falla la carga, intentamos mostrar igualmente para no quedarnos en blanco
-            setDisplayImage(requestedImage);
+            if (!cancelled) {
+                setImageFrame(previous => ({
+                    src: fallbackImage || null,
+                    previous: null,
+                    revision: previous.revision + 1,
+                }));
+            }
         };
-
-        return () => {
-            cancelled = true;
-            img.onload = null;
-            img.onerror = null;
-        };
-    }, [requestedImage, displayImage, imageAspectRatio]);
+        img.src = requestedImage;
+        return () => { cancelled = true; img.onload = null; img.onerror = null; };
+    }, [requestedImage, fallbackImage, mediaPending, reduceMotion]);
 
     // Calcula altura del contenedor en base al ratio y al ancho real del contenedor
     useEffect(() => {
@@ -116,17 +106,18 @@ const ProductImageViewer = ({
     }, [imageAspectRatio]);
 
     return (
-        <div className="lg:w-7/12 w-full max-w-[100%] mx-auto lg:mx-0">
+        <div className="lg:w-7/12 w-full min-w-0 mx-auto lg:mx-0">
             <div
                 ref={imageContainerRef}
-                className="relative rounded-3xl bg-transparent shadow-2xl border-0 p-0 overflow-hidden"
+                className="relative bg-transparent border-0 p-0 overflow-hidden rounded-2xl"
                 style={{
                     width: '100%',
                     height: containerHeight ? `${containerHeight}px` : 'auto',
-                    transition: 'height 300ms ease-out',
+                    aspectRatio: containerHeight ? undefined : '1 / 1',
                 }}
             >
                 <button
+                    disabled={mediaPending || displayImage !== requestedImage || !displayImage || !slides.length}
                     onClick={() => setIsViewerOpen(true)}
                     className="absolute left-3 top-3 sm:left-4 sm:top-4 z-10 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:scale-110"
                     title={t('zoomImage')}
@@ -153,14 +144,36 @@ const ProductImageViewer = ({
                                 display: 'block',
                                 width: '100%',
                                 height: containerHeight ? '100%' : 'auto',
-                                borderRadius: '1.5rem',
+                                borderRadius: '1rem',
                             }}
                         />
                     </Zoom>
-                ) : null}
+                ) : (
+                    <div role="status" aria-label={t('loading', 'Loading…')} className="absolute inset-0 rounded-2xl bg-neutral-100 motion-safe:animate-pulse" />
+                )}
+
+                {imageFrame.previous && !reduceMotion && (
+                    <motion.img
+                        key={imageFrame.revision}
+                        src={imageFrame.previous}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="pointer-events-none absolute inset-0 z-[5] h-full w-full object-cover rounded-2xl"
+                        initial={{ opacity: 1 }}
+                        animate={{ opacity: 0 }}
+                        transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
+                        onAnimationComplete={() => {
+                            const revision = imageFrame.revision;
+                            setImageFrame(current => current.revision === revision
+                                ? { ...current, previous: null }
+                                : current);
+                        }}
+                    />
+                )}
             </div>
 
-            {isViewerOpen && (
+            {isViewerOpen && !mediaPending && (
                 <Lightbox
                     open={isViewerOpen}
                     close={() => setIsViewerOpen(false)}
@@ -176,6 +189,7 @@ const ProductImageViewer = ({
                         <button
                             key={pair.key || idx}
                             type="button"
+                            disabled={mediaPending}
                             onClick={() => {
                                 setSelectedArtisticIndex(idx);
 
@@ -194,7 +208,7 @@ const ProductImageViewer = ({
                                 });
                             }}
                             className={[
-                                'relative w-24 sm:w-24 aspect-square overflow-hidden rounded-xl border border-white/70 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg',
+                                'relative w-24 sm:w-24 aspect-square overflow-hidden rounded-2xl border border-white/70 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg',
                                 idx === selectedArtisticIndex ? 'ring-2 ring-gray-300' : '',
                             ].join(' ')}
                             title={

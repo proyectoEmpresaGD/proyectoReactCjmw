@@ -1,4 +1,5 @@
 import { postgresOptions } from '../../config/postgres.js';
+import { buildProductSearch } from '../../config/productSearch.js';
 /**
  * ProductModel
  * ------------
@@ -1368,185 +1369,23 @@ export class ProductModel {
   // 2) BÚSQUEDAS
   // ---------------------------------------------------------------------------
 
-  static async search({
-    query,
-    limit = 10,
-    offset = 0,
-    res
-  }) {
-    if (
-      !query ||
-      query.trim() === ''
-    ) {
-      return {
-        products: [],
-        total: 0
-      };
-    }
-
-    const searchString =
-      `%${query}%`;
-
-    const exclusion =
-      this.getExcludedNamesClause(
-        2
-      );
-
-    const brandExclusion =
-      this.getPublicCatalogClause();
-
-    const baseSql = `
-      SELECT
-        ${catalogColumns},
-
-        similarity(
-          unaccent(
-            upper(
-              nombre ||
-              ' ' ||
-              COALESCE(
-                tonalidad,
-                ''
-              )
-            )
-          ),
-
-          unaccent(
-            upper($1)
-          )
-        ) AS sim
-
-      FROM productos
-
-      WHERE (
-        unaccent(
-          upper(nombre)
-        )
-        LIKE
-        unaccent(
-          upper($1)
-        )
-
-        OR
-
-        unaccent(
-          upper(coleccion)
-        )
-        LIKE
-        unaccent(
-          upper($1)
-        )
-
-        OR
-
-        unaccent(
-          upper(tonalidad)
-        )
-        LIKE
-        unaccent(
-          upper($1)
-        )
-
-        OR
-
-        unaccent(
-          upper(
-            nombre ||
-            ' ' ||
-            COALESCE(
-              tonalidad,
-              ''
-            )
-          )
-        )
-        LIKE
-        unaccent(
-          upper($1)
-        )
-      )
-
-        AND nombre IS NOT NULL
-        AND nombre <> ''
-
-        AND ${brandExclusion}
-
-        AND ${exclusion.clause}
-
-      ORDER BY
-        sim DESC,
-        nombre,
-        codprodu
-
-      LIMIT $${2 + exclusion.values.length}
-      OFFSET $${3 + exclusion.values.length}
-    `;
-
-    const params = [
-      searchString,
-      ...exclusion.values,
-      limit,
-      offset
-    ];
-
-    const {
-      rows
-    } =
-      await pool.query(
-        baseSql,
-        params
-      );
-
-    const filteredRows =
-      rows.filter(
-        row =>
-          row.sim >= 0.3 ||
-          rows[0]
-      );
-
+  // Legacy endpoint: same criteria and total as the paginated search.
+  static async search({ query, limit = 10, offset = 0 }) {
+    const { products, total } = await this.searchProducts({ query, limit, offset });
     const defaultImg =
       'https://bassari.eu/ImagenesTelasCjmw/ICONOS/00_ICONOS_USADOS_EN_WEB/04_ICONOS_USADOS_EN_DIFERENTES_SITIOS/ProductoNoEncontrado.webp';
-
-    const productsWithImages =
-      await Promise.all(
-        filteredRows.map(
-          async product => {
-            try {
-              const img =
-                await ImagenModel
-                  .getByCodproduAndCodclaarchivo({
-                    codprodu:
-                      product.codprodu,
-
-                    codclaarchivo:
-                      'PRODUCTO_BAJA',
-                  });
-
-              return {
-                ...product,
-
-                image:
-                  img?.url ??
-                  defaultImg
-              };
-            } catch {
-              return {
-                ...product,
-
-                image:
-                  defaultImg
-              };
-            }
-          }
-        )
-      );
-
-    return {
-      products:
-        productsWithImages,
-
-      total:
-        productsWithImages.length
-    };
+    const productsWithImages = await Promise.all(products.map(async product => {
+      try {
+        const image = await ImagenModel.getByCodproduAndCodclaarchivo({
+          codprodu: product.codprodu,
+          codclaarchivo: 'PRODUCTO_BAJA',
+        });
+        return { ...product, image: image?.url ?? defaultImg };
+      } catch {
+        return { ...product, image: defaultImg };
+      }
+    }));
+    return { products: productsWithImages, total };
   }
 
   static async searchQuick({
@@ -1588,70 +1427,10 @@ export class ProductModel {
         10
       );
 
-    const tokens =
-      term
-        .split(/\s+/)
-        .filter(Boolean);
-
-    const norms =
-      tokens.map(
-        token =>
-          `%${token}%`
-      );
-
-    const exclusion =
-      this.getExcludedNamesClause(
-        tokens.length + 1
-      );
-
-    const limitIndex =
-      tokens.length +
-      exclusion.values.length +
-      1;
-
-    const tokenConditions =
-      tokens
-        .map(
-          (
-            _,
-            index
-          ) => `
-            (
-              unaccent(
-                upper(
-                  COALESCE(
-                    p.nombre,
-                    ''
-                  )
-                )
-              )
-              LIKE
-              unaccent(
-                upper(
-                  $${index + 1}
-                )
-              )
-
-              OR
-
-              unaccent(
-                upper(
-                  COALESCE(
-                    p.tonalidad,
-                    ''
-                  )
-                )
-              )
-              LIKE
-              unaccent(
-                upper(
-                  $${index + 1}
-                )
-              )
-            )
-          `
-        )
-        .join(' AND ');
+    const { clause: tokenConditions, params: searchParams, technical } = buildProductSearch(term);
+    if (!searchParams.length) return { products: [], collections: [] };
+    const exclusion = this.getExcludedNamesClause(searchParams.length + 1);
+    const limitIndex = searchParams.length + exclusion.values.length + 1;
 
     const brandExclusion =
       this.getPublicCatalogClause({
@@ -1691,7 +1470,7 @@ export class ProductModel {
     `;
 
     const prodParams = [
-      ...norms,
+      ...searchParams,
       ...exclusion.values,
       safeProdLimit
     ];
@@ -1737,6 +1516,9 @@ export class ProductModel {
           }
         )
       );
+
+    // Technical terms must not suggest unrelated collections (e.g. FR as a substring).
+    if (technical) return { products, collections: [] };
 
     const collectionBrandExclusion =
       this.getPublicCatalogClause({
@@ -1828,82 +1610,9 @@ export class ProductModel {
       };
     }
 
-    const tokens =
-      term
-        .split(/\s+/)
-        .filter(Boolean);
-
-    const norms =
-      tokens.map(
-        token =>
-          `%${token}%`
-      );
-
-    const exclusion =
-      this.getExcludedNamesClause(
-        tokens.length + 1
-      );
-
-    const tokenConditions =
-      tokens
-        .map(
-          (
-            _,
-            index
-          ) => `
-            (
-              unaccent(
-                upper(
-                  COALESCE(
-                    p.nombre,
-                    ''
-                  )
-                )
-              )
-              LIKE
-              unaccent(
-                upper(
-                  $${index + 1}
-                )
-              )
-
-              OR
-
-              unaccent(
-                upper(
-                  COALESCE(
-                    p.tonalidad,
-                    ''
-                  )
-                )
-              )
-              LIKE
-              unaccent(
-                upper(
-                  $${index + 1}
-                )
-              )
-
-              OR
-
-              unaccent(
-                upper(
-                  COALESCE(
-                    p.coleccion,
-                    ''
-                  )
-                )
-              )
-              LIKE
-              unaccent(
-                upper(
-                  $${index + 1}
-                )
-              )
-            )
-          `
-        )
-        .join(' AND ');
+    const { clause: tokenConditions, params: searchParams } = buildProductSearch(term);
+    if (!searchParams.length) return { products: [], total: 0 };
+    const exclusion = this.getExcludedNamesClause(searchParams.length + 1);
 
     const brandExclusion =
       this.getPublicCatalogClause({
@@ -1926,7 +1635,7 @@ export class ProductModel {
     `;
 
     const baseParams = [
-      ...norms,
+      ...searchParams,
       ...exclusion.values
     ];
 
@@ -1990,115 +1699,6 @@ export class ProductModel {
         dataQuery,
         dataParams
       );
-
-    if (
-      total === 0
-    ) {
-      const fallbackExclusion =
-        this.getExcludedNamesClause(
-          2
-        );
-
-      const fallbackBrandExclusion =
-        this.getPublicCatalogClause({
-          brandColumn:
-            'p."codmarca"',
-
-          collectionColumn:
-            'p."coleccion"',
-        });
-
-      const fallbackWhere = `
-        lower(
-          TRIM(
-            p.coleccion
-          )
-        )
-        =
-        lower(
-          TRIM($1)
-        )
-
-        AND p.nombre IS NOT NULL
-        AND TRIM(p.nombre) <> ''
-
-        AND ${fallbackBrandExclusion}
-
-        AND ${fallbackExclusion.clause}
-      `;
-
-      const fallbackBaseParams = [
-        term,
-        ...fallbackExclusion.values
-      ];
-
-      const {
-        rows:
-        fallbackCountRows
-      } =
-        await pool.query(
-          `
-            SELECT
-              COUNT(
-                DISTINCT p.nombre
-              )::int AS total
-
-            FROM productos p
-
-            WHERE ${fallbackWhere}
-          `,
-          fallbackBaseParams
-        );
-
-      const fallbackTotal =
-        fallbackCountRows[0]?.total ||
-        0;
-
-      const fallbackLimitIndex =
-        fallbackBaseParams.length +
-        1;
-
-      const fallbackOffsetIndex =
-        fallbackBaseParams.length +
-        2;
-
-      const {
-        rows:
-        collectionRows
-      } =
-        await pool.query(
-          `
-            SELECT DISTINCT ON (
-              p.nombre
-            )
-              ${aliasedCatalogColumns}
-
-            FROM productos p
-
-            WHERE ${fallbackWhere}
-
-            ORDER BY
-              p.nombre,
-              p.codprodu
-
-            LIMIT $${fallbackLimitIndex}
-            OFFSET $${fallbackOffsetIndex}
-          `,
-          [
-            ...fallbackBaseParams,
-            limit,
-            offset
-          ]
-        );
-
-      return {
-        products:
-          collectionRows,
-
-        total:
-          fallbackTotal
-      };
-    }
 
     return {
       products:

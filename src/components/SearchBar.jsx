@@ -16,6 +16,7 @@ import {
 } from "framer-motion";
 
 import debounce from "lodash.debounce";
+import { productSearchParams } from "../utils/productSearchNavigation";
 
 import {
     ArrowRight,
@@ -555,7 +556,7 @@ const SearchBar = ({
 
     const showResults =
         query.trim().length >=
-        3;
+        2;
 
 
     /*
@@ -1140,7 +1141,7 @@ const SearchBar = ({
 
                 if (
                     normalizedValue.length <
-                    3
+                    2
                 ) {
                     controllerRef.current
                         ?.abort();
@@ -1799,9 +1800,9 @@ const SearchBar = ({
             item?.codprodu
         ) {
             navigate(
-                `/products?productId=${encodeURIComponent(
+                `/products/${encodeURIComponent(
                     item.codprodu
-                )}&page=1`
+                )}`
             );
         } else {
             navigate(
@@ -1861,7 +1862,7 @@ const SearchBar = ({
             );
 
 
-        if (!normalized) {
+        if (normalized.length < 2) {
             return;
         }
 
@@ -1916,11 +1917,8 @@ const SearchBar = ({
             });
 
 
-            navigate(
-                `/products?search=${encodeURIComponent(
-                    normalized
-                )}&page=1`
-            );
+            const params = productSearchParams(normalized);
+            navigate(`/products?${params.toString()}`);
         }
 
 
@@ -1940,9 +1938,9 @@ const SearchBar = ({
             item.codprodu
         ) {
             navigate(
-                `/products?productId=${encodeURIComponent(
+                `/products/${encodeURIComponent(
                     item.codprodu
-                )}&page=1`
+                )}`
             );
         } else if (
             item.type ===
@@ -2167,10 +2165,8 @@ const SearchBar = ({
                 flex-col
                 overflow-hidden
                 bg-[#faf9f7]
-
                 sm:top-[80px]
-
-                lg:top-[88px]
+                lg:top-[83px]
             "
         >
             {/* CABECERA */}
@@ -2193,10 +2189,8 @@ const SearchBar = ({
                         gap-5
                         px-5
                         py-4
-
                         sm:px-8
                         sm:py-5
-
                         lg:px-10
                     "
                 >
@@ -2415,8 +2409,8 @@ const SearchBar = ({
 
 
                         {query &&
-                            query.length <
-                            3 && (
+                            query.trim().length <
+                            2 && (
                                 <p
                                     className="
                                         mt-3

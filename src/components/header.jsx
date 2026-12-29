@@ -2499,13 +2499,13 @@ export const Header = () => {
                     <div className="cjmw-nav__actions flex items-center space-x-2 xl:space-x-4">
 
                         {/* FILTROS */}
-                        {/* <div className="group relative">
+                        <div className="group relative">
                             <button
                                 type="button"
                                 onClick={
                                     openFilters
                                 }
-                                className="relative text-gray-800 transition hover:text-[#26659E] focus:outline-none focus-visible:text-[#26659E]"
+                                className="cjmw-nav__icon-button relative text-gray-800 transition hover:text-[#26659E] focus:outline-none focus-visible:text-[#26659E]"
                                 aria-label={t(
                                     "openFilters",
                                     "Abrir filtros"
@@ -2529,7 +2529,7 @@ export const Header = () => {
 
                                 <span className="absolute bottom-full left-1/2 -translate-x-1/2 border-x-4 border-b-4 border-x-transparent border-b-gray-900" />
                             </div>
-                        </div> */}
+                        </div>
                         {/* USUARIO DESKTOP - OCULTO */}
                         <div
                             className="

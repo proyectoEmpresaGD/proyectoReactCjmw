@@ -1,0 +1,956 @@
+{
+  "colorprincipal": {
+    "GRIS": [
+      "GRIS",
+      "Grey",
+      "Gris"
+    ],
+    "NEGRO": [
+      "Black",
+      "NEGRO",
+      "Negro",
+      "Noir"
+    ],
+    "VERDE": [
+      "Green",
+      "VERDE",
+      "Verde",
+      "Vert"
+    ],
+    "BEIGE": [
+      "BEIGE",
+      "Beige"
+    ],
+    "BLANCO": [
+      "BLANCO",
+      "Blanc",
+      "Blanco",
+      "White"
+    ],
+    "MARRON": [
+      "Brown",
+      "MARRON",
+      "Marron",
+      "Marrón"
+    ],
+    "AZUL": [
+      "AZUL",
+      "Azul",
+      "Bleu",
+      "Blue"
+    ],
+    "AMARILLO": [
+      "AMARILLO",
+      "Amarillo",
+      "Jaune",
+      "Yellow"
+    ],
+    "NARANJA": [
+      "NARANJA",
+      "Naranja",
+      "Orange"
+    ],
+    "ROJO": [
+      "ROJO",
+      "Red",
+      "Rojo",
+      "Rouge"
+    ],
+    "MORADO": [
+      "MORADO",
+      "Morado",
+      "Pourpre",
+      "Purple"
+    ],
+    "VIOLETA": [
+      "VIOLETA",
+      "Violet",
+      "Violeta"
+    ],
+    "ROSA": [
+      "Pink",
+      "ROSA",
+      "Rosa",
+      "Rose"
+    ]
+  },
+  "tipo": {
+    "GEOMÉTRICO": [
+      "GEOMÉTRICO",
+      "Geometric",
+      "Geométrico",
+      "Géométrique",
+      "geometría",
+      "formas geométricas",
+      "geométricos",
+      "geométricas",
+      "geometric pattern",
+      "motifs géométriques"
+    ],
+    "DIMOUT": [
+      "DIMOUT",
+      "Dimout",
+      "Occultant"
+    ],
+    "ESTAMPADO;IGNIFUGO": [
+      "ESTAMPADO;IGNIFUGO",
+      "Estampado ignífugo",
+      "Flame-retardant print",
+      "Imprimé ignifuge"
+    ],
+    "POLIÉSTER": [
+      "POLIÉSTER",
+      "Poliéster",
+      "Polyester"
+    ],
+    "POLIESTER": [
+      "POLIESTER",
+      "Poliéster",
+      "Polyester"
+    ],
+    "POLYOLEFIN": [
+      "POLYOLEFIN",
+      "Poliolefina",
+      "Polyolefin",
+      "Polyoléfine"
+    ],
+    "TERCIOPLEO": [
+      "TERCIOPLEO",
+      "Terciopelo",
+      "Velours",
+      "Velvet",
+      "terciopelos",
+      "velvets"
+    ],
+    "LISO": [
+      "LISO",
+      "Liso",
+      "Plain",
+      "Uni",
+      "lisa",
+      "lisas",
+      "lisos",
+      "sin estampado",
+      "plain",
+      "uni",
+      "unie"
+    ],
+    "JUTE": [
+      "JUTE",
+      "Jute",
+      "Yute"
+    ],
+    "LINO": [
+      "LINO",
+      "Lin",
+      "Linen",
+      "Lino",
+      "linos",
+      "linens"
+    ],
+    "ESTAMAPADO;TERCIOPELO": [
+      "ESTAMAPADO;TERCIOPELO",
+      "Estampado terciopelo",
+      "Imprimé velours",
+      "Velvet print"
+    ],
+    "MANTELERÍA": [
+      "MANTELERÍA",
+      "Mantelería",
+      "Nappes",
+      "Table linen"
+    ],
+    "OLEFINA": [
+      "OLEFINA",
+      "Olefin",
+      "Oléfine"
+    ],
+    "BLACKOUT": [
+      "BLACKOUT",
+      "Blackout",
+      "Occultant"
+    ],
+    "ESTAMPADO;EXTERIOR": [
+      "ESTAMPADO;EXTERIOR",
+      "Estampado exterior",
+      "Imprimé extérieur",
+      "Outdoor print"
+    ],
+    "DRALON ACRYLIC": [
+      "DRALON ACRYLIC",
+      "Dralon acrylic",
+      "Dralon acrylique",
+      "Dralon acrílico"
+    ],
+    "EXTERIOR": [
+      "EXTERIOR",
+      "Exterior",
+      "Extérieur",
+      "Outdoor"
+    ],
+    "PAPEL PINTADO": [
+      "PAPEL PINTADO",
+      "Papel pintado",
+      "Papier peint",
+      "Wallpaper"
+    ],
+    "BORDADO;LISO": [
+      "BORDADO;LISO",
+      "Bordado liso",
+      "Broderie uni",
+      "Plain embroidery"
+    ],
+    "LISO;EXTERIOR": [
+      "LISO;EXTERIOR",
+      "Liso exterior",
+      "Outdoor plain",
+      "Uni extérieur"
+    ],
+    "BORDADO": [
+      "BORDADO",
+      "Bordado",
+      "Broderie",
+      "Embroidery"
+    ],
+    "POLIPIEL": [
+      "Faux leather",
+      "POLIPIEL",
+      "Polipiel",
+      "Similicuir"
+    ],
+    "LISO;BORDADO": [
+      "Embroidered plain",
+      "LISO;BORDADO",
+      "Liso bordado",
+      "Uni brodé"
+    ],
+    "RAYAS": [
+      "RAYAS",
+      "Rayas",
+      "Rayures",
+      "Stripes",
+      "rayado",
+      "rayados",
+      "listado",
+      "a rayas",
+      "striped",
+      "rayé"
+    ],
+    "JAQUARD": [
+      "JAQUARD",
+      "Jacquard"
+    ],
+    "ESPIGA": [
+      "Chevron",
+      "ESPIGA",
+      "Espiga",
+      "Herringbone"
+    ],
+    "PANA": [
+      "Corduroy",
+      "PANA",
+      "Pana",
+      "Velours côtelé"
+    ],
+    "TEJIDO": [
+      "TEJIDO",
+      "Tejido",
+      "Tissé",
+      "Woven"
+    ],
+    "ALGODON": [
+      "ALGODON",
+      "Algodón",
+      "Coton",
+      "Cotton"
+    ],
+    "ESTAMPADO": [
+      "ESTAMPADO",
+      "Estampado",
+      "Imprimé"
+    ],
+    "ESTRUCTURA": [
+      "ESTRUCTURA",
+      "Estructura",
+      "Texture",
+      "Textured"
+    ],
+    "VISILLO FR": [
+      "Flame-retardant voile",
+      "VISILLO FR",
+      "Visillo FR",
+      "Voile ignifuge"
+    ],
+    "FALSO LISO": [
+      "FALSO LISO",
+      "Falso liso",
+      "Slubby plain",
+      "Uni faux"
+    ],
+    "LISO;VISILLO": [
+      "LISO;VISILLO",
+      "Liso visillo",
+      "Plain voile",
+      "Uni voile"
+    ],
+    "BUCLE": [
+      "BUCLE",
+      "Bouclé",
+      "Bucle"
+    ],
+    "POLIPROPILENO": [
+      "POLIPROPILENO",
+      "Polipropileno",
+      "Polypropylene",
+      "Polypropylène"
+    ],
+    "LANA": [
+      "LANA",
+      "Laine",
+      "Lana",
+      "Wool"
+    ],
+    "JACQUARD": [
+      "JACQUARD",
+      "Jacquard"
+    ],
+    "PAPEL PARED": [
+      "PAPEL PARED",
+      "Papel pared",
+      "Papier peint",
+      "Wallpaper"
+    ],
+    "WALLPAPER": [
+      "Papier peint",
+      "WALLPAPER",
+      "Wallpaper"
+    ],
+    "RAYA": [
+      "RAYA",
+      "Raya",
+      "Rayure",
+      "Stripe",
+      "rayado",
+      "rayados",
+      "listado",
+      "a rayas",
+      "striped",
+      "rayé"
+    ],
+    "VISILLO": [
+      "VISILLO",
+      "Visillo",
+      "Voile"
+    ],
+    "FLORAL": [
+      "FLORAL",
+      "Floral",
+      "flor",
+      "flores",
+      "floral",
+      "florales",
+      "estampado de flores",
+      "estampado floral",
+      "flower",
+      "flowers",
+      "flower print",
+      "floral print",
+      "fleur",
+      "fleurs",
+      "fleuri",
+      "fleurie",
+      "motif floral"
+    ],
+    "LISO;IGNIFUGO": [
+      "Flame-retardant plain",
+      "LISO;IGNIFUGO",
+      "Liso ignífugo",
+      "Uni ignifuge"
+    ],
+    "ESTAMAPADO": [
+      "ESTAMAPADO",
+      "Print"
+    ]
+  },
+  "estilo": {
+    "MURAL;FLORAL": [
+      "Floral mural",
+      "Fresque florale",
+      "MURAL;FLORAL",
+      "Mural floral"
+    ],
+    "ETNICO": [
+      "ETNICO",
+      "Ethnic",
+      "Ethnique",
+      "Étnico"
+    ],
+    "GEOMÉTRICO": [
+      "GEOMÉTRICO",
+      "Geometric",
+      "Geométrico",
+      "Géométrique",
+      "geometría",
+      "formas geométricas",
+      "geométricos",
+      "geométricas",
+      "geometric pattern",
+      "motifs géométriques"
+    ],
+    "ESPIGAS": [
+      "Chevron",
+      "ESPIGAS",
+      "Espigas",
+      "Herringbone"
+    ],
+    "GEOMETRICO": [
+      "GEOMETRICO",
+      "Geometric",
+      "Geométrico",
+      "Géométrique",
+      "geometría",
+      "formas geométricas",
+      "geométricos",
+      "geométricas",
+      "geometric pattern",
+      "motifs géométriques"
+    ],
+    "PIQUÉ": [
+      "PIQUÉ",
+      "Piqué"
+    ],
+    "ANIMAL": [
+      "ANIMAL",
+      "Animal"
+    ],
+    "KILM": [
+      "KILM",
+      "Kilim",
+      "Kilm"
+    ],
+    "TEJIDO": [
+      "TEJIDO",
+      "Tejido",
+      "Tissé",
+      "Woven"
+    ],
+    "CON ANIMALES": [
+      "Animal print",
+      "CON ANIMALES",
+      "Con animales",
+      "Imprimé animal"
+    ],
+    "LISO": [
+      "LISO",
+      "Liso",
+      "Plain",
+      "Uni",
+      "lisa",
+      "lisas",
+      "lisos",
+      "sin estampado",
+      "plain",
+      "uni",
+      "unie"
+    ],
+    "CON TEXTURAS": [
+      "CON TEXTURAS",
+      "Con texturas",
+      "Textured",
+      "Texturé"
+    ],
+    "IKAT ;GEOMETRICO": [
+      "Geometric ikat",
+      "IKAT ;GEOMETRICO",
+      "Ikat geométrico",
+      "Ikat géométrique"
+    ],
+    "LISOS": [
+      "LISOS",
+      "Lisos",
+      "Plains",
+      "Unis",
+      "lisa",
+      "lisas",
+      "lisos",
+      "sin estampado",
+      "plain",
+      "uni",
+      "unie"
+    ],
+    "MURAL": [
+      "Fresque",
+      "MURAL",
+      "Mural"
+    ],
+    "RAFIA": [
+      "RAFIA",
+      "Raffia",
+      "Rafia",
+      "Raphia"
+    ],
+    "BLACKOUT": [
+      "BLACKOUT",
+      "Blackout",
+      "Occultant"
+    ],
+    "IKAT;GEOMETRICO": [
+      "Geometric ikat",
+      "IKAT;GEOMETRICO",
+      "Ikat geométrico",
+      "Ikat géométrique"
+    ],
+    "CUADROS": [
+      "CUADROS",
+      "Carreaux",
+      "Check",
+      "Cuadros",
+      "cuadro",
+      "cuadrícula",
+      "cuadriculado",
+      "a cuadros",
+      "checked",
+      "à carreaux"
+    ],
+    "IKAT": [
+      "IKAT",
+      "Ikat"
+    ],
+    "TELAS TROPICALES": [
+      "Imprimés tropicaux",
+      "TELAS TROPICALES",
+      "Telas tropicales",
+      "Tropical prints",
+      "tropical",
+      "tropicales",
+      "tropical fabrics",
+      "tissus tropicaux"
+    ],
+    "TERCIOPELO": [
+      "TERCIOPELO",
+      "Terciopelo",
+      "Velours",
+      "Velvet",
+      "terciopelos",
+      "velvets"
+    ],
+    "BORDADO": [
+      "BORDADO",
+      "Bordado",
+      "Broderie",
+      "Embroidery"
+    ],
+    "RAYAS": [
+      "RAYAS",
+      "Rayas",
+      "Rayures",
+      "Stripes",
+      "rayado",
+      "rayados",
+      "listado",
+      "a rayas",
+      "striped",
+      "rayé"
+    ],
+    "ESPIGA": [
+      "Chevron",
+      "ESPIGA",
+      "Espiga",
+      "Herringbone"
+    ],
+    "PANA": [
+      "Corduroy",
+      "PANA",
+      "Pana",
+      "Velours côtelé"
+    ],
+    "FLORES": [
+      "FLORES",
+      "Fleurs",
+      "Floral",
+      "Flores",
+      "flor",
+      "flores",
+      "floral",
+      "florales",
+      "estampado de flores",
+      "estampado floral",
+      "flower",
+      "flowers",
+      "flower print",
+      "floral print",
+      "fleur",
+      "fleurs",
+      "fleuri",
+      "fleurie",
+      "motif floral"
+    ],
+    "GEOMETRICO;RAYAS": [
+      "GEOMETRICO;RAYAS",
+      "Geométrico rayas",
+      "Géométrique rayures",
+      "Striped geometric"
+    ],
+    "KILIM": [
+      "KILIM",
+      "Kilim"
+    ],
+    "MURAL;FLORAL;ANIMAL": [
+      "Floral animal mural",
+      "Fresque floral animal",
+      "MURAL;FLORAL;ANIMAL",
+      "Mural floral animal"
+    ],
+    "TERCIOPELO FR": [
+      "Flame-retardant velvet",
+      "TERCIOPELO FR",
+      "Terciopelo FR",
+      "Velours ignifuge",
+      "terciopelos",
+      "velvets"
+    ],
+    "FALSO LISO": [
+      "FALSO LISO",
+      "Falso liso",
+      "Slubby plain",
+      "Uni faux"
+    ],
+    "BUCLE": [
+      "BUCLE",
+      "Bouclé",
+      "Bucle"
+    ],
+    "GEOMETRICA": [
+      "GEOMETRICA",
+      "Geometric",
+      "Geométrica",
+      "Géométrique",
+      "geometría",
+      "formas geométricas",
+      "geométricos",
+      "geométricas",
+      "geometric pattern",
+      "motifs géométriques"
+    ],
+    "KILIM;GEOMETRICO": [
+      "Geometric kilim",
+      "KILIM;GEOMETRICO",
+      "Kilim geométrico",
+      "Kilim géométrique"
+    ],
+    "ESTAMPADO": [
+      "ESTAMPADO",
+      "Estampado",
+      "Imprimé",
+      "Print"
+    ],
+    "RAYA": [
+      "RAYA",
+      "Raya",
+      "Rayure",
+      "Stripe",
+      "rayado",
+      "rayados",
+      "listado",
+      "a rayas",
+      "striped",
+      "rayé"
+    ],
+    "VISILLO": [
+      "VISILLO",
+      "Visillo",
+      "Voile"
+    ],
+    "FLORAL": [
+      "FLORAL",
+      "Floral",
+      "flor",
+      "flores",
+      "floral",
+      "florales",
+      "estampado de flores",
+      "estampado floral",
+      "flower",
+      "flowers",
+      "flower print",
+      "floral print",
+      "fleur",
+      "fleurs",
+      "fleuri",
+      "fleurie",
+      "motif floral"
+    ]
+  },
+  "uso": {
+    "TAPICERIA DECORATIVA": [
+      "Decorative Upholstery",
+      "TAPICERIA DECORATIVA",
+      "Tapicería decorativa",
+      "Tapisserie décorative"
+    ],
+    "TAPICERIA": [
+      "TAPICERIA",
+      "Tapicería",
+      "Tapisserie",
+      "Upholstery"
+    ],
+    "CORTINAS": [
+      "CORTINAS",
+      "Cortinas",
+      "Curtains",
+      "Rideaux"
+    ],
+    "ESTORES": [
+      "Blinds",
+      "ESTORES",
+      "Estores",
+      "Stores"
+    ],
+    "COLCHAS": [
+      "Bedspreads",
+      "COLCHAS",
+      "Colchas",
+      "Couvre-lits"
+    ],
+    "FR": [
+      "FR",
+      "FR (Flame Retardant)",
+      "FR (Ignifuge)",
+      "FR (Resistente al fuego)"
+    ],
+    "IMO": [
+      "IMO",
+      "IMO (Maritime Use)",
+      "IMO (Usage maritime)",
+      "IMO (Uso marítimo)"
+    ],
+    "OUTDOOR": [
+      "OUTDOOR",
+      "OUTDOOR-INDOOR (Indoor and exterior use)",
+      "OUTDOOR-INDOOR (Uso interior y exterior)",
+      "Usage extérieur",
+      "exteriores",
+      "terraza",
+      "terrazas",
+      "outdoors",
+      "extérieurs"
+    ],
+    "ADHESIVO SOBRE EL PAPEL": [
+      "ADHESIVO SOBRE EL PAPEL",
+      "Adhesivo sobre el papel",
+      "Encollage sur le papier",
+      "Paste-the-wall"
+    ],
+    "CASADO LIBRE": [
+      "CASADO LIBRE",
+      "Casado libre",
+      "Free-match",
+      "Pose libre"
+    ],
+    "RESISTENCIA MODERADA SOL": [
+      "Moderate Light Fastness",
+      "RESISTENCIA MODERADA SOL",
+      "Resistencia al sol moderada",
+      "Solidité modérée à la lumière"
+    ],
+    "SEPARABLE EN SECO": [
+      "Décollable à sec",
+      "SEPARABLE EN SECO",
+      "Separable en seco",
+      "Strippable When Dry"
+    ],
+    "ANTIFUNGAL": [
+      "ANTIFUNGAL",
+      "Antifongique",
+      "Antifungal",
+      "Antifúngico"
+    ],
+    "CONTRACT GRADE": [
+      "CONTRACT GRADE",
+      "Calidad contract",
+      "Contract Grade",
+      "Qualité contract"
+    ],
+    "DOMESTIC USE": [
+      "DOMESTIC USE",
+      "Domestic Use",
+      "Usage domestique",
+      "Uso doméstico"
+    ],
+    "EASY CARE": [
+      "EASY CARE",
+      "Easy Care",
+      "Entretien facile",
+      "Fácil cuidado"
+    ],
+    "ECO- FRIENDLY": [
+      "ECO- FRIENDLY",
+      "Eco-Friendly",
+      "Ecológico",
+      "Écoresponsable"
+    ],
+    "HEALTH- CARE": [
+      "HEALTH- CARE",
+      "Health Care",
+      "Sanitario",
+      "Secteur de la santé"
+    ],
+    "HOSPI- TALITY": [
+      "HOSPI- TALITY",
+      "Hospitality",
+      "Hostelería",
+      "Hôtellerie"
+    ],
+    "LEISURE": [
+      "LEISURE",
+      "Leisure",
+      "Loisirs",
+      "Ocio"
+    ],
+    "OFFICE": [
+      "Bureau",
+      "OFFICE",
+      "Office",
+      "Oficina"
+    ],
+    "PFC FREE": [
+      "Libre de PFC",
+      "PFC FREE",
+      "PFC Free",
+      "Sans PFC"
+    ],
+    "PUBLIC SPACES": [
+      "Espaces publics",
+      "Espacios públicos",
+      "PUBLIC SPACES",
+      "Public Spaces"
+    ],
+    "UV RESISTANT": [
+      "Resistente a los rayos UV",
+      "Résistant aux UV",
+      "UV RESISTANT",
+      "UV Resistant"
+    ],
+    "WATER REPELLENT": [
+      "Déperlant",
+      "Repelente al agua",
+      "WATER REPELLENT",
+      "Water Repellent"
+    ]
+  },
+  "mantenimiento": {
+    "LAVAR A 30º": [
+      "LAVAR A 30º",
+      "Lavable en machine 30 °C",
+      "Lavar a 30º",
+      "Machine Wash 30°C"
+    ],
+    "LAVAR A 40º": [
+      "LAVAR A 40º",
+      "Lavable en machine 40 °C",
+      "Lavar a 40º",
+      "Machine Wash 40°C"
+    ],
+    "NO LAVAR": [
+      "NO LAVAR",
+      "Ne pas laver en machine",
+      "No lavable a máquina",
+      "Not Machine Washable"
+    ],
+    "PLANCHAR A 120º": [
+      "Iron at 120°C",
+      "PLANCHAR A 120º",
+      "Planchar a 120°",
+      "Repassage à 120 °C"
+    ],
+    "PLANCHAR A 160º": [
+      "Iron at 160°C",
+      "PLANCHAR A 160º",
+      "Planchar a 160°",
+      "Repassage à 160 °C"
+    ],
+    "PLANCHAR A 210º": [
+      "Iron at 210°C",
+      "PLANCHAR A 210º",
+      "Planchar a 210°",
+      "Repassage à 210 °C"
+    ],
+    "NO PLANCHAR": [
+      "Do Not Iron",
+      "NO PLANCHAR",
+      "Ne pas repasser",
+      "No planchar"
+    ],
+    "LAVAR A MANO": [
+      "Hand Wash",
+      "LAVAR A MANO",
+      "Lavable à la main",
+      "Lavar a mano"
+    ],
+    "NO USAR LEJIA": [
+      "Do Not Bleach",
+      "NO USAR LEJIA",
+      "Ne pas blanchir",
+      "No usar blanqueador"
+    ],
+    "LAVAR EN SECO": [
+      "Dry Clean",
+      "LAVAR EN SECO",
+      "Limpieza en seco",
+      "Nettoyage à sec"
+    ],
+    "NO LAVAR EN SECO": [
+      "Do Not Dry Clean",
+      "NO LAVAR EN SECO",
+      "Ne pas nettoyer à sec",
+      "No lavar en seco"
+    ],
+    "NO USAR SECADORA": [
+      "Do Not Tumble Dry",
+      "NO USAR SECADORA",
+      "Ne pas sécher en machine",
+      "No usar secadora"
+    ],
+    "EASYCLEAN": [
+      "EASY CLEAN",
+      "EASYCLEAN",
+      "Easy Clean"
+    ],
+    "USAR SECADORA": [
+      "Séchage en machine",
+      "Tumble Dry",
+      "USAR SECADORA",
+      "Usar secadora"
+    ],
+    "SECADO VERTICAL": [
+      "Hang to Dry",
+      "SECADO VERTICAL",
+      "Secado vertical",
+      "Séchage vertical"
+    ],
+    "PLANCHAR CON UN PAÑO PROTECTOR": [
+      "Iron with a protective cloth",
+      "PLANCHAR CON UN PAÑO PROTECTOR",
+      "Planchar con un paño protector",
+      "Repasser avec un linge de protection"
+    ],
+    "NO USAR VAPOR": [
+      "Do not use steam",
+      "NO USAR VAPOR",
+      "Ne pas utiliser de vapeur",
+      "No usar vapor"
+    ],
+    "USAR LEJIA": [
+      "USAR LEJIA",
+      "Usar lejía",
+      "Use bleach",
+      "Utiliser de l’eau de Javel"
+    ],
+    "LAVAR A 60º": [
+      "LAVAR A 60º",
+      "Lavage à 60 °C",
+      "Lavar a 60º",
+      "Wash at 60°C"
+    ]
+  }
+}

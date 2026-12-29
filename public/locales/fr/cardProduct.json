@@ -1,8 +1,8 @@
 {
     "touchToView": "Touchez pour voir",
     "noProductsFound": "Aucun produit trouvé",
-    "searchPlaceholder": "Recherchez par nom, couleur ou collection...",
-    "minChars": "Saisissez au moins 3 caractères pour rechercher",
+    "searchPlaceholder": "Recherchez par nom, couleur, usage ou caractéristique...",
+    "minChars": "Saisissez au moins 2 caractères pour rechercher",
     "sortBy": "Trier",
     "sortAsc": "A → Z",
     "sortDesc": "Z → A",
@@ -48,5 +48,10 @@
         "holidayMaxDiscount": "Jusqu'à -{{maxDiscount}}%",
         "holidayShowAll": "Voir tous les produits",
         "holidayShowOnly": "Voir uniquement Spécial Noël"
+    },
+    "emptyResults": {
+        "title": "Aucun résultat trouvé",
+        "description": "Essayez d’autres termes de recherche ou effacez les filtres pour découvrir notre catalogue.",
+        "action": "Voir tous les produits"
     }
 }

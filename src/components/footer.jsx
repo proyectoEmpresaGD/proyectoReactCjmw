@@ -179,20 +179,7 @@ const Footer = () => {
                             {t(
                                 "claimLine1"
                             )}
-
-                            <span
-                                className="
-                                    text-stone-500
-                                "
-                            >
-                                {" "}
-                                {t(
-                                    "claimLine2"
-                                )}
-                            </span>
                         </h2>
-
-
                         <p
                             className="
                                 mt-5

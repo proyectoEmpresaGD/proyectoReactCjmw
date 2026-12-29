@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cdnUrl } from '../../../../Constants/cdn';
+import { sameProductDesign } from '../../../../utils/productDetailVariants';
 
 function normalizeUrl(raw) {
     const url = String(raw ?? '').trim();
@@ -63,15 +64,16 @@ export function useProductMedia({
     selectedProduct,
     defaultImageUrlModalProductos,
     initialSelectedImage,
-    setSelectedProduct,
+    onResolvedImages,
 }) {
-    const [selectedImage, setSelectedImage] = useState(initialSelectedImage);
+    const [selectedImage, setSelectedImage] = useState(normalizeUrl(initialSelectedImage));
+    const [mediaCode, setMediaCode] = useState(null);
 
     const [mainItem, setMainItem] = useState({
         key: 'product',
         kind: 'product',
-        thumb: normalizeUrl(selectedProduct?.imageBaja || selectedProduct?.imageBuena || defaultImageUrlModalProductos),
-        full: normalizeUrl(selectedProduct?.imageBuena || selectedProduct?.imageBaja || defaultImageUrlModalProductos),
+        thumb: normalizeUrl(selectedProduct?.imageBaja || selectedProduct?.imageBuena),
+        full: normalizeUrl(selectedProduct?.imageBuena || selectedProduct?.imageBaja),
     });
 
     const [galleryImages, setGalleryImages] = useState([]);
@@ -82,87 +84,83 @@ export function useProductMedia({
     const [artisticPairs, setArtisticPairs] = useState([]);
     const [selectedArtisticIndex, setSelectedArtisticIndex] = useState(0);
 
-    const prevCodProduRef = useRef(null);
+    const code = selectedProduct?.codprodu;
+    const fullUrl = selectedProduct?.imageBuena;
+    const thumbUrl = selectedProduct?.imageBaja;
+    const family = selectedProduct?.codfamil;
+    const name = selectedProduct?.nombre;
+    const brand = selectedProduct?.codmarca;
+    const collection = selectedProduct?.coleccion;
+    const fallback = normalizeUrl(defaultImageUrlModalProductos);
 
-    // Imagen principal (si falta, fetch)
+    // Every request belongs to a single variant; a late response must never
+    // change the active product or the media of another variant.
     useEffect(() => {
-        if (!selectedProduct) return;
-
-        const existingFull = normalizeUrl(selectedProduct.imageBuena || selectedProduct.imageBaja);
-        const existingThumb = normalizeUrl(selectedProduct.imageBaja || selectedProduct.imageBuena);
-
-        if (existingFull || existingThumb) {
-            const full = existingFull || existingThumb || normalizeUrl(defaultImageUrlModalProductos);
-            const thumb = existingThumb || existingFull || normalizeUrl(defaultImageUrlModalProductos);
-
+        if (!code) return;
+        const controller = new AbortController();
+        const commit = (full, thumb) => {
+            if (controller.signal.aborted) return;
             setMainItem({ key: 'product', kind: 'product', thumb, full });
-            if (full) setSelectedImage(full);
-            return;
+            setSelectedImage(full);
+            setMediaCode(code);
+        };
+        const full = normalizeUrl(fullUrl);
+        const thumb = normalizeUrl(thumbUrl);
+        if (full || thumb) {
+            commit(full || thumb, thumb || full);
+        } else {
+            const load = async kind => {
+                try {
+                    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/images/${encodeURIComponent(code)}/${kind}`, { signal: controller.signal });
+                    return response.ok ? normalizeUrl((await response.json())?.ficadjunto) : null;
+                } catch { return null; }
+            };
+            (async () => {
+                const [high, low] = await Promise.all([load('PRODUCTO_BUENA'), load('PRODUCTO_BAJA')]);
+                if (controller.signal.aborted) return;
+                const images = { imageBuena: high || low || fallback, imageBaja: low || high || fallback };
+                onResolvedImages(code, images);
+                commit(images.imageBuena, images.imageBaja);
+            })();
         }
+        return () => controller.abort();
+    }, [code, fullUrl, thumbUrl, fallback, onResolvedImages]);
 
+    // The lightbox gallery is shared by the design, not by each colour.
+    useEffect(() => {
+        if (!name || !family) return;
+        const controller = new AbortController();
         (async () => {
             try {
-                const [buenaRes, bajaRes] = await Promise.all([
-                    fetch(`${import.meta.env.VITE_API_BASE_URL}/api/images/${selectedProduct.codprodu}/PRODUCTO_BUENA`),
-                    fetch(`${import.meta.env.VITE_API_BASE_URL}/api/images/${selectedProduct.codprodu}/PRODUCTO_BAJA`),
-                ]);
-
-                const buena = buenaRes.ok ? await buenaRes.json() : null;
-                const baja = bajaRes.ok ? await bajaRes.json() : null;
-
-                const full = normalizeUrl(buena?.ficadjunto || baja?.ficadjunto || defaultImageUrlModalProductos);
-                const thumb = normalizeUrl(baja?.ficadjunto || buena?.ficadjunto || defaultImageUrlModalProductos);
-
-                setSelectedProduct((p) => ({
-                    ...p,
-                    imageBuena: full || p?.imageBuena,
-                    imageBaja: thumb || p?.imageBaja,
+                const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/products/codfamil/${encodeURIComponent(family)}`, { signal: controller.signal });
+                if (!res.ok) throw new Error('Gallery unavailable');
+                const data = await res.json();
+                const mismos = data.filter(p => sameProductDesign(p, { nombre: name, codfamil: family, codmarca: brand, coleccion: collection }));
+                const images = await Promise.all(mismos.map(async prod => {
+                    try {
+                        const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/images/${encodeURIComponent(prod.codprodu)}/PRODUCTO_BUENA`, { signal: controller.signal });
+                        return response.ok ? normalizeUrl((await response.json())?.ficadjunto) : null;
+                    } catch { return null; }
                 }));
-
-                setMainItem({ key: 'product', kind: 'product', thumb, full });
-                if (full) setSelectedImage(full);
+                if (!controller.signal.aborted) setGalleryImages(images.filter(Boolean));
             } catch {
-                const fallback = normalizeUrl(defaultImageUrlModalProductos);
-                if (fallback) setSelectedImage(fallback);
+                if (!controller.signal.aborted) setGalleryImages([]);
             }
         })();
-    }, [selectedProduct, defaultImageUrlModalProductos, setSelectedProduct]);
+        return () => controller.abort();
+    }, [family, name, brand, collection]);
 
-    // Galería
     useEffect(() => {
-        const fetchGallery = async () => {
-            if (!selectedProduct?.nombre || !selectedProduct?.codfamil) return;
+        const index = galleryImages.indexOf(selectedImage);
+        setPhotoIndex(index >= 0 ? index : 0);
+    }, [galleryImages, selectedImage]);
 
-            try {
-                const res = await fetch(
-                    `${import.meta.env.VITE_API_BASE_URL}/api/products/codfamil/${selectedProduct.codfamil}`
-                );
-                const data = await res.json();
-
-                const mismos = data.filter((p) => p.nombre === selectedProduct.nombre);
-                const images = await Promise.all(
-                    mismos.map(async (prod) => {
-                        const response = await fetch(
-                            `${import.meta.env.VITE_API_BASE_URL}/api/images/${prod.codprodu}/PRODUCTO_BUENA`
-                        );
-                        const json = response.ok ? await response.json() : null;
-                        return normalizeUrl(json?.ficadjunto);
-                    })
-                );
-
-                const filtered = images.filter(Boolean);
-                setGalleryImages(filtered);
-
-                const current = normalizeUrl(selectedProduct.imageBuena || selectedImage);
-                const initialIndex = current ? filtered.findIndex((img) => img === current) : -1;
-                setPhotoIndex(initialIndex >= 0 ? initialIndex : 0);
-            } catch {
-                setGalleryImages([]);
-            }
-        };
-
-        fetchGallery();
-    }, [selectedProduct, selectedImage]);
+    useEffect(() => {
+        setIsViewerOpen(false);
+        // Only shared room photos remain valid while the new variant loads.
+        setArtisticPairs(previous => previous.filter(pair => pair.kind === 'ambiente'));
+        setSelectedArtisticIndex(0);
+    }, [code]);
 
     // Artística (por codprodu) + Ambientes (por nombre normalizado)
     // Artística + Detallada por codprodu + Ambientes por nombre normalizado
@@ -179,14 +177,6 @@ export function useProductMedia({
             normalizeProductNameForImages(
                 selectedProduct?.nombre
             );
-
-        if (
-            prevCodProduRef.current === cod
-        ) {
-            return;
-        }
-
-        prevCodProduRef.current = cod;
 
         let cancelled = false;
 
@@ -398,6 +388,7 @@ export function useProductMedia({
 
     return {
         selectedImage: safeSelectedImage,
+        mediaPending: mediaCode !== code,
         setSelectedImage,
 
         mainItem,

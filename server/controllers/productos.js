@@ -367,7 +367,7 @@ export class ProductController {
     try {
       const { query, limit, page } = req.query;
 
-      if (typeof query !== 'string' || !query.trim()) {
+      if (typeof query !== 'string' || !query.trim() || query.length > 200) {
         return res.status(200).json({
           products: [],
           pagination: {
@@ -420,8 +420,8 @@ export class ProductController {
       } = req.query;
 
       if (
-        !query ||
-        !query.trim()
+        typeof query !== 'string' ||
+        !query.trim() || query.length > 200
       ) {
         return res
           .status(200)
@@ -476,7 +476,7 @@ export class ProductController {
     try {
       const { query, limit, page } = req.query;
 
-      if (typeof query !== 'string' || !query.trim()) {
+      if (typeof query !== 'string' || !query.trim() || query.length > 200) {
         return res.status(200).json({
           products: [],
           pagination: {

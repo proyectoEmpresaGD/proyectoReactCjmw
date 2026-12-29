@@ -1,6 +1,8 @@
 // src/app/products/products.jsx (o Product.jsx)
+import CryptoJS from "crypto-js";
+import { secretKey } from "../../Constants/constants";
 import React, { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Header } from "../../components/header";
 import CardProduct from "../../components/ComponentesProductos/cardProduct";
@@ -67,6 +69,11 @@ function Product() {
         document.title = titulo;
     }, [titulo]);
 
+    let legacyCode = params.get("productId");
+    try {
+        if (params.get("pid")) legacyCode = CryptoJS.AES.decrypt(params.get("pid"), secretKey).toString(CryptoJS.enc.Utf8) || legacyCode;
+    } catch { /* Invalid legacy link */ }
+    if (legacyCode) return <Navigate replace to={`/products/${encodeURIComponent(legacyCode)}`} />;
     return (
         <div className="flex flex-col min-h-screen pt-0">
             <CartProvider>

@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { useTranslation } from 'react-i18next';
 import Footer from "../../components/footer";
-import Filtro from '../filters/buttonFiltro';
+
 import CarruselMismoEstilo from "./CarruselEstiloProducto";
 import CarruselColeccion from "./CarruselProductosColeccion";
 import { CartProvider, useCart } from "../CartContext";
@@ -23,17 +23,18 @@ import {
     Mail,
     MessageCircle,
 } from "lucide-react";
+import ProductBreadcrumbs from "../common/ProductBreadcrumbs";
 import ProductImageViewer from './modal/ProductImageViewer';
 import ProductTechSheet from './modal/ProductTechSheet';
 import ProductPdfSheet from './modal/ProductPdfSheet';
 import { useProductAssets } from './modal/hooks/useProductAssets';
 import { useProductMedia } from './modal/hooks/useProductMedia';
 import { useRelatedProducts } from './modal/hooks/useRelatedProducts';
-import { encryptProductId, generateProductPdf, shareUrlFor } from './modal/hooks/modalUtils';
+import { generateProductPdf, shareUrlFor } from './modal/hooks/modalUtils';
 import useFixedPopover from './modal/hooks/useFixedPopover';
 import { getSingleUsageDisplayValue } from '../../utils/usageDisplay';
 
-const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
+export const ProductDetail = ({ isOpen, product, alt, onSelectProduct }) => {
     const { t } = useTranslation('productModal');
     const getNombreMarca = (codmarca) => marcasMap[codmarca] || "Marca Desconocida";
 
@@ -46,7 +47,28 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     const modalRef = useRef(null);
     const etiquetaRef = useRef(null);
 
-    const [selectedProduct, setSelectedProduct] = useState(product);
+    const [resolvedImages, setResolvedImages] = useState(() => new Map());
+    const selectedProduct = useMemo(() => {
+        const cached = resolvedImages.get(String(product.codprodu));
+        return cached ? {
+            ...product,
+            imageBuena: product.imageBuena || cached.imageBuena,
+            imageBaja: product.imageBaja || cached.imageBaja,
+        } : product;
+    }, [product, resolvedImages]);
+    const onResolvedImages = useCallback((code, images) => {
+        setResolvedImages(previous => {
+            const next = new Map(previous);
+            next.delete(String(code));
+            next.set(String(code), images);
+            if (next.size > 80) next.delete(next.keys().next().value);
+            return next;
+        });
+    }, []);
+    const setSelectedProduct = useCallback(next => {
+        if (!next?.codprodu || String(next.codprodu) === String(product.codprodu)) return;
+        onSelectProduct(next);
+    }, [onSelectProduct, product.codprodu]);
     const [modalMapaOpen, setModalMapaOpen] = useState(false);
 
     const [quantity, setQuantity] = useState(1);
@@ -68,20 +90,6 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     }), []);
 
     /* ==================== Navegación / estados base ==================== */
-    useEffect(() => {
-        if (!isOpen) return;
-        const isSearchRoute = location.pathname.includes('products') && location.search.includes('search');
-        if (isSearchRoute) close();
-    }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
-
-    useEffect(() => {
-        window.closeModalGlobal = close;
-        return () => { delete window.closeModalGlobal; };
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-    useEffect(() => {
-        if (isOpen) setSelectedProduct(product);
-    }, [product, isOpen]);
 
     // Marca activa (cuando hay producto)
     useEffect(() => {
@@ -96,6 +104,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
         direccionBase64,
         pdfLogo,
         pdfProductImage,
+        pdfReady,
     } = useProductAssets({
         selectedProduct,
         usoImages,
@@ -107,16 +116,14 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     const media = useProductMedia({
         selectedProduct,
         defaultImageUrlModalProductos,
-        initialSelectedImage: product?.imageBuena || product?.imageBaja || defaultImageUrlModalProductos,
-        setSelectedProduct,
+        initialSelectedImage: product?.imageBuena || product?.imageBaja || null,
+        onResolvedImages,
     });
 
     // ====== RELACIONADOS / COLECCIÓN (swatches, anchos, carrusel colección) ======
     const related = useRelatedProducts({
         selectedProduct,
         setSelectedProduct,
-        setSelectedImage: media.setSelectedImage,
-        modalRef,
         defaultImageUrlModalProductos,
     });
 
@@ -126,7 +133,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     const sharePos = useFixedPopover(shareBtnRef, showShare, { x: 0, y: 10 }, 8, 260);
 
     const currentShareUrl = selectedProduct?.codprodu
-        ? encryptProductId(selectedProduct.codprodu)
+        ? `${window.location.origin}${window.location.pathname}#/products/${encodeURIComponent(selectedProduct.codprodu)}`
         : window.location.href;
 
     const shareTitle = selectedProduct?.nombre ?? 'Producto';
@@ -156,22 +163,6 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     const getShareHref = (name) => shareUrlFor({ name, url: currentShareUrl, text: shareText });
 
     // ========================= HANDLERS =========================
-    const handleClose = () => {
-        close();
-
-        // detectar si estoy en una home de marca y NO borrar marcaActiva en ese caso
-        const brandPaths = ['/arenaHome', '/harbourHome', '/bassariHome', '/cjmHome', '/flamencoHome'];
-        const onBrandHome = brandPaths.includes(location.pathname);
-        if (!onBrandHome) setMarcaActiva(null);
-
-        // limpiar params de producto si venías con pid/productId
-        const hash = window.location.hash;
-        const hasHashParams = hash.startsWith("#/products") && (hash.includes("pid=") || hash.includes("productId="));
-        const searchParams = new URLSearchParams(location.search);
-        const hasQueryParams = searchParams.has("pid") || searchParams.has("productId");
-        if (hasHashParams || hasQueryParams) navigate("/products", { replace: true });
-    };
-
     const handleAddToCart = () => {
         if (!selectedProduct) return;
         addToCart({
@@ -190,7 +181,6 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     const handleCollectionClick = () => {
         if (!selectedProduct?.coleccion) return;
         const params = new URLSearchParams({ collection: selectedProduct.coleccion });
-        close();
         navigate(`/products?${params.toString()}`);
     };
 
@@ -200,13 +190,11 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
         const route = brandRoutes[code];
         if (!route) return;
         setMarcaActiva(code);
-        close();
         navigate(route);
     };
 
     const handleDetailClick = (productItem) => {
         setSelectedProduct(productItem);
-        if (modalRef.current) modalRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     // ========================= ICONS UI HELPERS =========================
@@ -376,9 +364,9 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     const widthElement = (related.anchoOptions?.length ?? 0) > 1 ? (
         <div className="mt-1 w-full">
             <select
-                value={selectedProduct?.ancho || ''}
+                value={String(selectedProduct?.ancho ?? '')}
                 onChange={related.handleAnchoChange}
-                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-gray-500 focus:outline-none"
+                className="w-full rounded-2xl border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-gray-500 focus:outline-none"
             >
                 {related.anchoOptions.map((ancho, index) => (
                     <option key={index} value={ancho}>{ancho}</option>
@@ -445,6 +433,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
 
     // ========================= PDF EXPORT =========================
     const handleGeneratePDF = async () => {
+        if (!pdfReady) return;
         try {
             const filename = `${(selectedProduct?.nombre || 'product').replace(/[^a-z0-9]/gi, '_')}.pdf`;
             await generateProductPdf({ etiquetaEl: etiquetaRef.current, filename });
@@ -461,7 +450,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     };
 
     const productHeader = (
-        <div className="rounded-3xl border border-white/60 bg-white/80 p-4 sm:p-5 shadow-lg">
+        <div className="w-full py-4 sm:py-5 border-b border-gray-200">
             <div className="flex flex-col gap-3">
                 <div>
                     <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900">
@@ -503,19 +492,17 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
         <CartProvider>
             <div
                 ref={modalRef}
-                className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm overflow-y-auto 4xl:pt-[3%] 3xl:pt-[4%] xl:pt-[6%] lg:pt-[12%] md:pt-[10%] sm:pt-[15%] pt-[24%]"
+                className="w-full bg-white"
             >
                 {/* Contenedor con footer pegado al fondo del viewport */}
-                <div className="flex flex-col min-h-screen">
+                <div className="flex flex-col">
                     <div
-                        className="relative mx-auto max-w-6xl p-3 sm:p-4 md:p-6 lg:p-10"
-                        onClick={(e) => e.stopPropagation()}
+                        className="relative w-full box-border px-6 sm:px-[88px] lg:px-[176px] 2xl:px-[320px] pt-8 sm:pt-10 lg:pt-14 pb-10 lg:pb-16"
                     >
-                        <div className="relative rounded-3xl border border-white/50 bg-gradient-to-br from-white via-gray-50 to-gray-100 shadow-2xl overflow-hidden">
-                            <div className="pointer-events-none absolute -top-32 right-8 h-64 w-64 rounded-full bg-gray-300/40 blur-3xl" />
-                            <div className="pointer-events-none absolute -bottom-24 left-4 h-56 w-56 rounded-full bg-gray-200/40 blur-2xl" />
+                        <div className="w-full">
 
-                            <div className="relative space-y-6 sm:space-y-8 p-3 max-w-[90vw] md:w-full sm:p-4 md:p-6 lg:p-10">
+                            <ProductBreadcrumbs productName={selectedProduct?.nombre} className="mb-5 lg:mb-8" />
+                            <div className="w-full min-w-0 space-y-8 lg:space-y-12">
                                 {/* Barra superior (acciones + header, invertido en móvil) */}
                                 <div className="flex flex-wrap items-start justify-between gap-6 sm:gap-8">
                                     {/* Acciones: primero en móvil, a la derecha en desktop */}
@@ -523,7 +510,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                         <button
                                             ref={shareBtnRef}
                                             onClick={onShareButtonClick}
-                                            className="flex items-center gap-2 rounded-xl bg-white/90 px-3 py-2 text-gray-700 shadow-sm transition hover:shadow-md hover:scale-105"
+                                            className="flex items-center gap-2 rounded-2xl bg-white/90 px-3 py-2 text-gray-700 shadow-sm transition hover:shadow-md hover:scale-105"
                                             title={t('share', 'Share')}
                                             type="button"
                                         >
@@ -534,7 +521,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                         {showShare && (
                                             <div
                                                 style={{ position: 'fixed', top: sharePos.top, left: sharePos.left }}
-                                                className="z-50 flex max-w-[90vw] flex-wrap items-center gap-2 rounded-xl bg-white p-2 sm:p-3 shadow-lg border border-gray-100"
+                                                className="z-50 flex max-w-[90vw] flex-wrap items-center gap-2 rounded-2xl bg-white p-2 sm:p-3 shadow-lg border border-gray-100"
                                             >
                                                 {[
                                                     { name: 'Facebook', color: '#1877F2', icon: Facebook },
@@ -560,18 +547,6 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                             </div>
                                         )}
 
-                                        <button
-                                            onClick={handleClose}
-                                            className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full border border-gray-200 bg-white/80 text-gray-800 shadow-sm transition hover:scale-105 hover:shadow-md"
-                                            title={t('closeModal')}
-                                            type="button"
-                                        >
-                                            <img
-                                                src="https://bassari.eu/ImagenesTelasCjmw/ICONOS/00_ICONOS_USADOS_EN_WEB/04_ICONOS_USADOS_EN_DIFERENTES_SITIOS/undo_24dp_000000_FILL0_wght400_GRAD0_opsz24.svg"
-                                                alt={t('closeAlt')}
-                                                className="h-5 w-5 sm:h-6 sm:w-6"
-                                            />
-                                        </button>
                                     </div>
 
                                     {/* Header: segundo en móvil, alineado y con mismo ancho que la imagen */}
@@ -580,22 +555,13 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                     </div>
                                 </div>
 
-                                {/* Filtro debajo del header */}
-                                <div className="shrink-0">
-                                    <Filtro
-                                        setFilteredProducts={(filteredProducts, selectedFilters) => {
-                                            if (onApplyFilters) onApplyFilters(filteredProducts, selectedFilters);
-                                            close();
-                                        }}
-                                        page={1}
-                                    />
-                                </div>
-
                                 {/* Contenido principal */}
                                 <div className="flex flex-col gap-8 lg:gap-10 lg:flex-row">
                                     {/* Imagen / zoom -> COMPONENTE */}
                                     <ProductImageViewer
                                         selectedImage={media.selectedImage}
+                                        mediaPending={media.mediaPending}
+                                        fallbackImage={defaultImageUrlModalProductos}
                                         alt={alt}
                                         t={t}
                                         isViewerOpen={media.isViewerOpen}
@@ -613,8 +579,8 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                     />
 
                                     {/* Info y acciones */}
-                                    <div className="flex-1 space-y-5 sm:space-y-6">
-                                        <div className="rounded-3xl border border-white/60 bg-white/80 p-4 sm:p-5 shadow-lg">
+                                    <div className="flex-1 min-w-0 space-y-5 sm:space-y-6">
+                                        <div className="w-full py-4 sm:py-5 border-b border-gray-200">
                                             <div className="space-y-4 sm:space-y-5">
                                                 <div className="rounded-2xl border border-gray-200 bg-white/90 px-4 sm:px-5 py-4 shadow-sm sm:flex sm:items-center sm:justify-between">
                                                     <div>
@@ -627,7 +593,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                                     <div className="mt-3 sm:mt-0 flex items-center gap-3 sm:gap-4">
                                                         <select
                                                             id="quantity"
-                                                            className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-gray-500 focus:outline-none"
+                                                            className="rounded-2xl border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-gray-500 focus:outline-none"
                                                             value={quantity}
                                                             onChange={(e) => setQuantity(Number(e.target.value))}
                                                         >
@@ -694,7 +660,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
 
                                         {/* Swatches */}
                                         {related.relatedProducts?.length > 1 && (
-                                            <div className="rounded-3xl border border-white/60 bg-white/70 p-4 sm:p-5 shadow-sm">
+                                            <div className="border-t border-gray-200 py-5">
                                                 <div className="flex flex-wrap justify-center gap-3">
                                                     {related.relatedProducts
                                                         .filter((p, idx, arr) =>
@@ -706,12 +672,13 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                                             <button
                                                                 type="button"
                                                                 key={i}
-                                                                className="relative w-24 sm:w-24 aspect-square overflow-hidden rounded-xl border border-white/70 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                                                                className="relative w-24 sm:w-24 aspect-square overflow-hidden rounded-2xl border border-white/70 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                                                                 onClick={() => related.handleColorClick(colorProduct)}
                                                                 title={colorProduct.tonalidad}
+                                                                aria-pressed={colorProduct.tonalidad === selectedProduct?.tonalidad}
                                                             >
                                                                 <img
-                                                                    src={colorProduct.imageBaja}
+                                                                    src={colorProduct.imageBaja || defaultImageUrlModalProductos}
                                                                     alt={colorProduct.tonalidad}
                                                                     className="h-full w-full object-cover"
                                                                 />
@@ -750,6 +717,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                                     getMantenimientoImages={getMantenimientoImages}
                                     getDireccionImage={getDireccionImage}
                                     onDownloadPdf={handleGeneratePDF}
+                                    pdfReady={pdfReady}
                                 />
 
                                 {/* Carruseles */}
@@ -798,7 +766,7 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
                         {modalMapaOpen && <ModalMapa isOpen={modalMapaOpen} close={() => setModalMapaOpen(false)} />}
                     </div>
 
-                    {/* Footer de la modal pegado abajo */}
+                    {/* Pie de página */}
                     <footer className="mt-auto">
                         <Footer />
                     </footer>
@@ -821,4 +789,10 @@ const Modal = ({ isOpen, close, product, alt, onApplyFilters }) => {
     );
 };
 
-export default Modal;
+// Compatibilidad con los puntos de entrada existentes del catálogo y marcas.
+export default function Modal({ isOpen, product }) {
+    const location = useLocation();
+    if (!isOpen || !product?.codprodu) return null;
+    return <Navigate to={`/products/${encodeURIComponent(product.codprodu)}`}
+        state={{ returnTo: location.pathname + location.search }} />;
+}

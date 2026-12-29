@@ -23,19 +23,37 @@ import AccountProfilePage from "./components/account/AccountProfilePage.jsx";
 import AccountInvoicesPage from "./components/account/AccountInvoicesPage.jsx";
 import VerifyEmailPage from "./app/auth/VerifyEmailPage.jsx";
 import ResetPasswordPage from "./app/auth/ResetPasswordPage";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { trackPage } from "./services/analytics";
 import AccountReturnsPage from "./components/account/AccountReturnsPage.jsx";
 import AccountOrdersPage from "./components/account/AccountOrdersPage.jsx";
 import ColeccionesPage from "./components/colecciones/pageColecciones.jsx";
+import { isProductDetailPath } from "./utils/productDetailVariants";
+import { ProductBreadcrumbProvider } from "./components/common/ProductBreadcrumbs";
 import ScrollToTopButton from "./components/common/ScrollToTopButton.jsx";
 
+const ProductDetailPage = lazy(() => import("./app/products/ProductDetailPage.jsx"));
 const GeocodingService = lazy(() => import("./components/ComponentesContact/map.jsx"));
 const Confeccion = lazy(() => import("./components/calculadora/confeccion.jsx"));
 const AdminRequestsPage = lazy(() => import("./app/admin/AdminRequestsPage.jsx"));
 const AccountInvoiceDetailPage = lazy(() => import("./components/account/AccountInvoiceDetailPage.jsx"));
 const AccountInvoiceOrdersPage = lazy(() => import("./components/account/AccountInvoiceOrdersPage.jsx"));
 const AccountOrderDetailPage = lazy(() => import("./components/account/AccountOrderDetailPage.jsx"));
+
+function ScrollOnNavigation() {
+  const { pathname, hash } = useLocation();
+
+  const previousPath = useRef(null);
+  useLayoutEffect(() => {
+    const previous = previousPath.current;
+    previousPath.current = pathname;
+    // The detail page decides whether a product-to-product transition is a variant.
+    if (hash || (isProductDetailPath(previous || '') && isProductDetailPath(pathname))) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [pathname, hash]);
+
+  return null;
+}
 
 function App() {
   const location = useLocation();
@@ -46,8 +64,10 @@ function App() {
 
   return (
     <>
+      <ScrollOnNavigation />
       <ScrollToTopButton />
       <CookieConsent />
+      <ProductBreadcrumbProvider>
       <Suspense fallback={<div aria-busy="true" className="min-h-[45vh]" />}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -74,6 +94,7 @@ function App() {
           <Route path="/confeccion" element={<Confeccion />} />
 
           <Route path="/products" element={<Products />} />
+          <Route path="/products/:productCode" element={<ProductDetailPage />} />
           <Route path="/usages" element={<Usages />} />
           <Route
             path="/mi-biblioteca"
@@ -109,6 +130,7 @@ function App() {
 
         </Routes>
       </Suspense>
+      </ProductBreadcrumbProvider>
     </>
   );
 }

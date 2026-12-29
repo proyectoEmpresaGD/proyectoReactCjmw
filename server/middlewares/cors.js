@@ -8,6 +8,8 @@ const siteOrigins = [
   'https://bassari.eu',
   'https://www.bassari.eu',
   'https://img.bassari.eu',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173'
 ];
 
 const localOrigins = [8080, 1234, 5173, 5174].flatMap((port) => [

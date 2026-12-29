@@ -6,15 +6,18 @@ const ProductTechSheet = ({
     getMantenimientoImages,
     getDireccionImage,
     onDownloadPdf,
+    pdfReady = true,
 }) => {
     return (
-        <div className="space-y-6 sm:space-y-8 rounded-3xl border border-white/60 bg-white/70 p-4 sm:p-6 shadow-inner">
+        <div className="space-y-6 sm:space-y-8 border-t border-gray-200 py-6 sm:py-8">
             <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
                 <h2 className="text-xl sm:text-2xl font-semibold text-gray-900">{t('techSheet')}</h2>
 
                 <button
                     onClick={onDownloadPdf}
-                    className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white/80 px-3 sm:px-4 py-2 text-sm font-semibold text-gray-800 shadow-sm transition hover:shadow-md hover:scale-[1.02] hover:ring-2 hover:ring-gray-200 active:scale-100"
+                    disabled={!pdfReady}
+                    aria-busy={!pdfReady}
+                    className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white/80 px-3 sm:px-4 py-2 text-sm font-semibold text-gray-800 shadow-sm transition hover:shadow-md hover:scale-[1.02] hover:ring-2 hover:ring-gray-200 active:scale-100 disabled:opacity-50 disabled:cursor-wait"
                     title={t('downloadPdf')}
                     type="button"
                 >
@@ -32,7 +35,7 @@ const ProductTechSheet = ({
                 {detailItems.map((item) => (
                     <div
                         key={item.key}
-                        className="rounded-2xl border border-white/60 bg-white/80 p-5 sm:p-6 shadow-sm min-w-0 transition-transform duration-300 hover:-translate-y-1 hover:shadow-lg"
+                        className="rounded-2xl border-b border-gray-200 bg-gray-50 p-5 sm:p-6 min-w-0"
                     >
                         <p
                             title={item.label}
@@ -49,7 +52,7 @@ const ProductTechSheet = ({
 
             {/* Usos / Cuidado */}
             <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
-                <div className="rounded-2xl border border-white/60 bg-white/80 p-5 shadow-sm">
+                <div className="rounded-2xl border-b border-gray-200 bg-gray-50 p-5">
                     <p className="text-[11px] sm:text-xs uppercase tracking-[0.25em] text-gray-500">{t('usages')}</p>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                         {getUsoImages(selectedProduct?.uso).length > 0 ? (
@@ -60,7 +63,7 @@ const ProductTechSheet = ({
                     </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/60 bg-white/80 p-5 shadow-sm">
+                <div className="rounded-2xl border-b border-gray-200 bg-gray-50 p-5">
                     <p className="text-[11px] sm:text-xs uppercase tracking-[0.25em] text-gray-500">{t('cares')}</p>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                         {getMantenimientoImages(selectedProduct?.mantenimiento).length > 0 ? (

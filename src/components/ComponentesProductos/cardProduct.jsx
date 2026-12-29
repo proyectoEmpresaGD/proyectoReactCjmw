@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import debounce from 'lodash.debounce';
 import { useCart } from '../CartContext';
+import ProductBreadcrumbs from "../common/ProductBreadcrumbs";
 import Modal from './modal';
 import Filtro from '../filters/buttonFiltro';
 import SubMenuCarousel from '../filters/SubMenuCarousel';
@@ -10,8 +11,9 @@ import CryptoJS from 'crypto-js';
 import DesktopFiltersSidebar from "../filters/DesktopFiltersSidebar";
 import { useTranslation } from 'react-i18next';
 import { getSingleUsageDisplayValue } from '../../utils/usageDisplay';
+import { productSearchParams } from '../../utils/productSearchNavigation';
 import { cdnUrl } from '../../Constants/cdn';
-import { secretKey, itemsPerPage, defaultImageUrl, apiUrl } from '../../Constants/constants';
+import { secretKey, itemsPerPage, defaultImageUrl, apiUrl, usoImages, mantenimientoImages } from '../../Constants/constants';
 import {
     Compass,
     Filter,
@@ -25,6 +27,48 @@ import {
     ArrowDownAZ,
     ArrowUpAZ,
 } from "lucide-react";
+import "./productSpecialIcons.css";
+
+const ProductSpecialIcons = ({ product, language }) => {
+    const usages = new Set(String(product.uso || '').split(';').map(v => v.trim().toUpperCase()));
+    const keys = ['FR', 'IMO', 'OUTDOOR'].filter(key => usages.has(key));
+    if (typeof product.mantenimiento === 'string' && /EASY\s*CLEAN/i.test(product.mantenimiento)) {
+        const xml = new DOMParser().parseFromString(product.mantenimiento, 'text/xml');
+        if (Array.from(xml.getElementsByTagName('Valor')).some(node => node.textContent.trim().toUpperCase().replace(/\s+/g, '') === 'EASYCLEAN')) keys.push('EASYCLEAN');
+    }
+    if (!keys.length) return null;
+    const labels = ({ es: ['Ignífugo', 'Uso marítimo', 'Exterior', 'Fácil de limpiar'], en: ['Flame retardant', 'Marine use', 'Outdoor', 'Easy clean'], fr: ['Ignifugé', 'Usage maritime', 'Extérieur', 'Facile à nettoyer'] })[language?.split('-')[0]] || ['Flame retardant', 'Marine use', 'Outdoor', 'Easy clean'];
+    return (
+        <div className="cjmw-special-icons">
+            {keys.map(key => {
+                const label = labels[['FR', 'IMO', 'OUTDOOR', 'EASYCLEAN'].indexOf(key)];
+                return (
+                    <button
+                        key={key}
+                        type="button"
+                        className="cjmw-special-icon"
+                        aria-label={label}
+                        onClick={event => event.currentTarget.focus({ preventScroll: true })}
+                        onKeyDown={event => {
+                            if (event.key === 'Escape') event.currentTarget.blur();
+                        }}
+                    >
+                        <img
+                            src={key === 'EASYCLEAN' ? mantenimientoImages.EASYCLEAN : usoImages[key]}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="cjmw-special-icon-image"
+                        />
+                        <span className="cjmw-special-icon-label" aria-hidden="true">
+                            {label}
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+};
 
 const LazyImage = ({ src, alt, className }) => {
     const [visible, setVisible] = useState(false);
@@ -246,7 +290,8 @@ const TOKEN_ORDER = [
 ];
 
 export default function CardProduct() {
-    const { t } = useTranslation('cardProduct');
+    const { t, i18n } = useTranslation('cardProduct');
+    const emptyResultsFallback = {"es": {"title": "No se han encontrado resultados", "description": "Prueba con otros términos de búsqueda o elimina los filtros para descubrir nuestro catálogo.", "action": "Ver todos los productos"}, "en": {"title": "No results found", "description": "Try different search terms or clear the filters to explore our catalogue.", "action": "View all products"}, "fr": {"title": "Aucun résultat trouvé", "description": "Essayez d’autres termes de recherche ou effacez les filtres pour découvrir notre catalogue.", "action": "Voir tous les produits"}}[(i18n.resolvedLanguage || i18n.language || "en").split("-")[0]];
     const { addToCart } = useCart();
     const location = useLocation();
     const navigate = useNavigate();
@@ -346,6 +391,7 @@ export default function CardProduct() {
     }, [params]);
 
     const buildAppliedFilters = useCallback(() => {
+        if (searchQuery?.trim()) return { search: searchQuery };
         const ap = {};
 
         const brands = getArray('brand');
@@ -414,10 +460,6 @@ export default function CardProduct() {
          */
         if (codtipos.length) {
             ap.codtipo = codtipos;
-        }
-
-        if (searchQuery) {
-            ap.search = searchQuery;
         }
 
         /*
@@ -1082,6 +1124,8 @@ export default function CardProduct() {
     // Buscador: una sola fuente de verdad (URL), sin conservar productos abiertos.
     const applySearch = useCallback((rawValue) => {
         const value = String(rawValue || '').trim();
+        const nextParams = productSearchParams(value, getQueryString());
+        if (!nextParams || nextParams.toString() === new URLSearchParams(getQueryString()).toString()) return;
 
         // Cancelar cualquier petición o búsqueda anterior.
         controllerRef.current?.abort();
@@ -1089,20 +1133,6 @@ export default function CardProduct() {
         // Una búsqueda nueva nunca debe conservar una modal o producto anterior.
         setModalOpen(false);
         setSelectedProduct(null);
-
-        const nextParams = new URLSearchParams(getQueryString());
-
-        // Estos parámetros abren automáticamente un producto; nunca deben viajar
-        // junto con una búsqueda normal.
-        nextParams.delete('pid');
-        nextParams.delete('productId');
-        nextParams.delete('search');
-
-        if (value.length >= 3) {
-            nextParams.set('search', value);
-        }
-
-        nextParams.set('page', '1');
 
         navigate(`/products?${nextParams.toString()}`, {
             replace: true,
@@ -1126,8 +1156,8 @@ export default function CardProduct() {
 
         const trimmedValue = value.trim();
 
-        // Con uno o dos caracteres todavía no se consulta el servidor.
-        if (trimmedValue.length > 0 && trimmedValue.length < 3) {
+        // FR debe poder buscarse con dos caracteres.
+        if (trimmedValue.length > 0 && trimmedValue.length < 2) {
             debouncedNavigateSearch.cancel();
             return;
         }
@@ -1701,6 +1731,7 @@ export default function CardProduct() {
     return (
         <div className="relative px-4 pb-16 pt-28 lg:px-10" ref={containerRef}>
             <div className="relative mx-auto max-w-[1800px] space-y-6">
+                <ProductBreadcrumbs />
                 <Filtro
                     setFilteredProducts={handleFilteredProducts}
                     page={page}
@@ -1921,7 +1952,7 @@ export default function CardProduct() {
                                 </svg>
 
                                 {searchInput &&
-                                    searchInput.length < 3 && (
+                                    searchInput.trim().length < 2 && (
                                         <div
                                             className="
                                 absolute
@@ -1934,7 +1965,7 @@ export default function CardProduct() {
                                         >
                                             {t(
                                                 "minChars",
-                                                "Escribe al menos 3 caracteres para buscar"
+                                                "Escribe al menos 2 caracteres para buscar"
                                             )}
                                         </div>
                                     )}
@@ -2187,128 +2218,102 @@ export default function CardProduct() {
                                                 cardContainerClass
                                             }
                                         >
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setSelectedProduct(
-                                                        p
-                                                    );
+                                            <div className={cardImageWrapperClass}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSelectedProduct(
+                                                            p
+                                                        );
 
-                                                    setModalOpen(
-                                                        true
-                                                    );
+                                                        setModalOpen(
+                                                            true
+                                                        );
 
-                                                    preloadHighResInto(
-                                                        p
-                                                    );
-                                                }}
-                                                className={
-                                                    cardImageWrapperClass
-                                                }
-                                            >
-                                                <LazyImage
-                                                    src={
-                                                        p.imageBaja ||
-                                                        defaultImageUrl
-                                                    }
-                                                    alt={
-                                                        p.nombre
-                                                    }
-                                                    className="
-                                        h-full
-                                        w-full
-                                        object-cover
-                                        transition
-                                        duration-500
-                                        ease-out
-                                        group-hover:scale-105
-                                    "
-                                                />
+                                                        preloadHighResInto(
+                                                            p
+                                                        );
+                                                    }}
+                                                    className="absolute inset-0 block h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#26659E]"
+                                                >
+                                                    <LazyImage
+                                                        src={
+                                                            p.imageBaja ||
+                                                            defaultImageUrl
+                                                        }
+                                                        alt={
+                                                            p.nombre
+                                                        }
+                                                        className="
+                                            h-full
+                                            w-full
+                                            object-cover
+                                            transition
+                                            duration-500
+                                            ease-out
+                                            group-hover:scale-105
+                                        "
+                                                    />
 
-                                                {saleInfo.isOnSale && (
-                                                    <span
-                                                        className={`
+                                                    {saleInfo.isOnSale && (
+                                                        <span
+                                                            className={`
+                                                pointer-events-none
+                                                absolute
+                                                left-3
+                                                top-3
+                                                inline-flex
+                                                items-center
+                                                rounded-full
+                                                px-3
+                                                py-1
+                                                text-xs
+                                                font-semibold
+                                                uppercase
+                                                tracking-wide
+                                                text-white
+                                                shadow-sm
+
+                                                ${isChristmas
+                                                                    ? "bg-emerald-600"
+                                                                    : "bg-rose-600"
+                                                                }
+                                            `}
+                                                        >
+                                                            {saleInfo.discount !=
+                                                                null
+                                                                ? t(
+                                                                    "sale.discountBadge",
+                                                                    {
+                                                                        discount:
+                                                                            saleInfo.discount,
+
+                                                                        defaultValue: `-${saleInfo.discount}%`,
+                                                                    }
+                                                                )
+                                                                : t(
+                                                                    "sale.badge",
+                                                                    "En oferta"
+                                                                )}
+                                                        </span>
+                                                    )}
+
+                                                    <div
+                                                        className="
                                             pointer-events-none
                                             absolute
-                                            left-3
-                                            top-3
-                                            inline-flex
-                                            items-center
-                                            rounded-full
-                                            px-3
-                                            py-1
-                                            text-xs
-                                            font-semibold
-                                            uppercase
-                                            tracking-wide
-                                            text-white
-                                            shadow-sm
+                                            inset-0
+                                            bg-black/0
+                                            transition
+                                            duration-300
+                                            group-hover:bg-black/10
+                                        "
+                                                    />
 
-                                            ${isChristmas
-                                                                ? "bg-emerald-600"
-                                                                : "bg-rose-600"
-                                                            }
-                                        `}
-                                                    >
-                                                        {saleInfo.discount !=
-                                                            null
-                                                            ? t(
-                                                                "sale.discountBadge",
-                                                                {
-                                                                    discount:
-                                                                        saleInfo.discount,
 
-                                                                    defaultValue: `-${saleInfo.discount}%`,
-                                                                }
-                                                            )
-                                                            : t(
-                                                                "sale.badge",
-                                                                "En oferta"
-                                                            )}
-                                                    </span>
-                                                )}
-
-                                                <div
-                                                    className="
-                                        pointer-events-none
-                                        absolute
-                                        inset-0
-                                        bg-black/0
-                                        transition
-                                        duration-300
-                                        group-hover:bg-black/10
-                                    "
-                                                />
-
-                                                <div
-                                                    className="
-                                        pointer-events-none
-                                        absolute
-                                        inset-x-4
-                                        bottom-4
-                                        rounded-full
-                                        bg-white/90
-                                        px-3
-                                        py-1.5
-                                        text-[0.7rem]
-                                        font-semibold
-                                        uppercase
-                                        tracking-[0.25em]
-                                        text-[#26659E]
-                                        opacity-0
-                                        shadow-sm
-                                        transition
-                                        duration-300
-                                        group-hover:opacity-100
-                                    "
-                                                >
-                                                    {t(
-                                                        "touchToView",
-                                                        "Toca para ver"
-                                                    )}
-                                                </div>
-                                            </button>
-
+                                                </button>
+                                                <ProductSpecialIcons product={p} language={i18n.resolvedLanguage || i18n.language} />
+                                            </div>
 
                                             <div
                                                 className={
@@ -2488,15 +2493,23 @@ export default function CardProduct() {
 
 
                         {/* SIN RESULTADOS */}
-                        {!loading &&
-                            displayed.length === 0 &&
-                            !error && (
-                                <div className="mt-8 text-center text-gray-500">
-                                    {t(
-                                        "noProductsFound"
-                                    )}
+                        {!loading && !hasMore && displayed.length === 0 && !error && (
+                            <section role="status" className="my-10 flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center sm:my-14 sm:px-12">
+                                <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                                    <Search size={30} strokeWidth={1.5} aria-hidden="true" />
                                 </div>
-                            )}
+                                <h2 className="text-xl font-medium text-slate-900 sm:text-2xl">
+                                    {t('emptyResults.title', { defaultValue: emptyResultsFallback?.title || "No results found" })}
+                                </h2>
+                                <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-500">
+                                    {t('emptyResults.description', { defaultValue: emptyResultsFallback?.description || "Try different search terms or clear the filters to explore our catalogue." })}
+                                </p>
+                                <button type="button" onClick={handleClearFilters}
+                                    className="mt-6 rounded-2xl border border-slate-300 px-6 py-3 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+                                    {t('emptyResults.action', { defaultValue: emptyResultsFallback?.action || "View all products" })}
+                                </button>
+                            </section>
+                        )}
 
 
                         {/* ERROR */}
