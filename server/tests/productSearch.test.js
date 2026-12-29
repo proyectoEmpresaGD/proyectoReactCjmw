@@ -117,3 +117,64 @@ test('natural outdoor phrases resolve to one classification in three languages',
     assert.match(buildProductSearch(q).clause, / AND /);
   }
 });
+
+test('natural keyword searches tolerate misspellings without fuzzy acronyms or references', () => {
+  assert.deepEqual(codes('tejidos para interior','uso').sort(), ['INDOOR','OUTDOOR-INDOOR']);
+  const q = 'busco tejidos para extriores con flroes azules';
+  assert.equal(parseProductSearch(q).length,3);
+  assert.ok(codes(q,'uso').includes('OUTDOOR'));
+  assert.ok(codes(q,'estilo').includes('FLORAL'));
+  assert.ok(codes(q,'colorprincipal').includes('AZUL'));
+  assert.ok(codes('interor','uso').includes('INDOOR'));
+  assert.ok(codes('ignifgo','uso').includes('FR'));
+  assert.ok(codes('tercioplo','tipo').includes('TERCIOPELO'));
+  assert.ok(codes('tissus pour intérieur beige','uso').includes('INDOOR'));
+  assert.equal(parseProductSearch('IMX')[0].fields,undefined);
+  assert.equal(parseProductSearch('FLA000860')[0].phrase,'FLA000860');
+});
+
+test('natural language regression: filler verbs and inflections do not become literal predicates', () => {
+  for (const [q, field, code, color] of [
+    ['TEJIDOS QUE SEAN IGNIFUGOS ROJOS','uso','FR','ROJO'],
+    ['BUSCA LINOS QUE SEAN VERDES','tipo','LINO','VERDE'],
+    ['QUIERO FLORES DE COLOR VERDE','estilo','FLORAL','VERDE'],
+    ['BUSCA LNOS VRDES','tipo','LINO','VERDE'],
+    ['Me gustaría encontrar linos que sean verdes','tipo','LINO','VERDE'],
+    ['Enséñame terciopelos que sean de color azul','tipo','TERCIOPELO','AZUL'],
+    ['Please find green linen fabrics','tipo','LINO','VERDE'],
+    ['Je voudrais des tissus en lin vert','tipo','LINO','VERDE'],
+  ]) {
+    assert.equal(parseProductSearch(q).length,2,q);
+    assert.ok(codes(q,field).includes(code),q);
+    assert.ok(codes(q,'colorprincipal').includes(color),q);
+    assert.match(buildProductSearch(q).clause,/ AND /,q);
+  }
+  assert.equal(parseProductSearch('FLA000860')[0].phrase,'FLA000860');
+  assert.ok(parseProductSearch('ALPHONSE 7').some(t=>t.phrase==='ALPHONSE'));
+});
+
+test('color inflections resolve exactly and combine with FR', () => {
+  for (const [color, forms] of Object.entries({GRIS:['grises','grise','greys','grays'], NEGRO:['negras','noires'], VERDE:['verdes','verte'], BEIGE:['beiges'], BLANCO:['blancas','blanche'], MARRON:['marrones','marrons'], AZUL:['azules','bleue'], AMARILLO:['amarillas','jaunes'], NARANJA:['naranjas','oranges'], ROJO:['rojas','rouges'], MORADO:['moradas','pourpres'], VIOLETA:['violetas','violettes'], ROSA:['rosas','roses']})) {
+    for (const form of forms) {
+      const query = `TELAS IGNIFUGAS ${form}`;
+      assert.deepEqual(codes(query,'colorprincipal'), [color], query);
+      assert.deepEqual(codes(query,'uso'), ['FR'], query);
+      assert.equal(parseProductSearch(query).length, 2, query);
+      assert.match(buildProductSearch(query).clause, / AND /);
+      assert.ok(buildProductSearch(query).params.some(p => Array.isArray(p) && p.includes(`^${color}$`)));
+    }
+  }
+});
+
+test('maritime vocabulary maps to IMO and combines with colors', () => {
+  for (const word of ['barco','barcos','mar','marítimo','marítimas','náutica','embarcaciones','yates','buques','cruceros','boat','ships','yachts','sea','nautical','bateaux','navires','mer','nautique']) {
+    assert.deepEqual(codes(word,'uso'), ['IMO'], word);
+    assert.doesNotMatch(buildProductSearch(word).clause, /p\.nombre|p\.coleccion/, word);
+  }
+  for (const q of ['TELAS PARA BARCOS GRISES','TEJIDOS MARITIMOS GRISES','grey fabrics for yachts','tissus gris pour bateaux']) {
+    assert.deepEqual(codes(q,'uso'), ['IMO'], q);
+    assert.deepEqual(codes(q,'colorprincipal'), ['GRIS'], q);
+    assert.equal(parseProductSearch(q).length,2,q);
+    assert.match(buildProductSearch(q).clause,/ AND /,q);
+  }
+});

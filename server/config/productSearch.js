@@ -30,31 +30,16 @@ for (const [code, name] of Object.entries({
 })) add('codmarca', [code], [code, name]);
 
 // Special searches use actual classifications, never a partial match of a name.
-add('uso', ['IMO'], ['IMO', 'marítimo', 'marítima', 'uso marítimo', 'naval', 'marine', 'maritime', 'IMO certified', 'certification IMO'], true);
+add('uso', ['IMO'], ['IMO', 'marítimo', 'marítima', 'uso marítimo', 'naval', 'marine', 'maritime', 'IMO certified', 'certification IMO',
+  'barco', 'barcos', 'embarcación', 'embarcaciones', 'buque', 'buques', 'yate', 'yates', 'velero', 'veleros', 'crucero', 'cruceros', 'náutico', 'náutica', 'náuticos', 'náuticas', 'marino', 'marina', 'marinos', 'marinas', 'mar', 'alta mar', 'uso en el mar',
+  'boat', 'boats', 'ship', 'ships', 'yacht', 'yachts', 'sailboat', 'sailboats', 'vessel', 'vessels', 'nautical', 'sea', 'seafaring', 'cruise ship', 'cruise ships',
+  'bateau', 'bateaux', 'navire', 'navires', 'voilier', 'voiliers', 'embarcation', 'embarcations', 'nautique', 'nautiques', 'marin', 'marins', 'mer', 'paquebot', 'paquebots', 'croisière', 'croisières'], true);
 add('uso', ['FR'], ['FR', 'ignífugo', 'ignífuga', 'ignífugos', 'ignífugas', 'resistente al fuego', 'flame retardant', 'fire retardant', 'fire resistant', 'ignifugé', 'ignifugée', 'ignifugés', 'ignifugées', 'ignifuge'], true);
 add('mantenimiento', ['EASYCLEAN', 'EASY CLEAN'], ['EASYCLEAN', 'EASY CLEAN', 'fácil de limpiar', 'fácil limpieza', 'limpieza fácil', 'easy to clean', 'facile à nettoyer', 'nettoyage facile'], true);
 add('mantenimiento', ['LAVABLE'], ['lavable', 'lavables', 'washable'], true);
 // Match complete outdoor expressions before individual words, retaining other search terms.
-const outdoorAliases = new Set(['outdoor', 'outdoors', 'exterior', 'exteriores', 'outdoor indoor', 'indoor outdoor', 'extérieur', 'extérieurs', 'extérieure', 'extérieures', 'terraza', 'terrazas', 'jardín', 'jardines', 'patio', 'patios', 'garden', 'terrasse', 'terrasses', 'jardin', 'jardins']);
-for (const noun of ['tejido', 'tejidos', 'tela', 'telas', 'textil', 'textiles', 'tapicería']) {
-  for (const destination of ['exterior', 'exteriores', 'terraza', 'terrazas', 'jardín', 'jardines', 'patio', 'patios']) {
-    for (const connector of ['', 'de ', 'para ', 'para el ', 'para la ', 'para los ', 'para las ', 'del ']) outdoorAliases.add(`${noun} ${connector}${destination}`);
-  }
-}
-for (const noun of ['fabric', 'fabrics', 'textile', 'textiles', 'upholstery']) {
-  for (const destination of ['outdoor', 'outdoors', 'garden', 'patio', 'terrace']) {
-    outdoorAliases.add(`${destination} ${noun}`);
-    outdoorAliases.add(`${noun} for ${destination}`);
-    outdoorAliases.add(`${noun} for ${destination} use`);
-  }
-}
-for (const noun of ['tissu', 'tissus', 'textile', 'textiles', 'toile', 'toiles']) {
-  for (const destination of ['extérieur', 'extérieurs', 'terrasse', 'jardin']) {
-    for (const connector of ['', "d'", 'de ', 'pour ', "pour l'", 'pour le ', 'pour la ']) outdoorAliases.add(`${noun} ${connector}${destination}`);
-  }
-}
-add('uso', ['OUTDOOR', 'OUTDOOR-INDOOR'], [...outdoorAliases], true);
-add('uso', ['INDOOR', 'OUTDOOR-INDOOR'], ['indoor', 'interior', 'intérieur'], true);
+add('uso', ['OUTDOOR', 'OUTDOOR-INDOOR'], ['outdoor','outdoors','exterior','exteriores','extérieur','extérieurs','extérieure','extérieures','terraza','terrazas','jardín','jardines','patio','patios','garden','terrace','terrasse','terrasses','jardin','jardins','outdoor indoor','indoor outdoor'], true);
+add('uso', ['INDOOR', 'OUTDOOR-INDOOR'], ['indoor','indoors','interior','interiores','intérieur','intérieurs','intérieure','intérieures'], true);
 add('uso', ['CORTINA', 'CORTINAS'], ['cortina', 'cortinas', 'curtain', 'curtains', 'rideau', 'rideaux'], true);
 add('uso', ['TAPICERIA', 'TAPICERIA DECORATIVA'], ['tapicería', 'upholstery', 'ameublement'], true);
 add('tipo', ['BLACKOUT', 'FOSCURIT'], ['blackout', 'foscurit', 'opaco', 'occultant']);
@@ -71,7 +56,71 @@ add('tipo', ['VISILLO', 'VISILLO FR'], ['visillo', 'voile']);
 add('estilo', ['RAYAS', 'RAYA'], ['rayas', 'raya', 'stripe', 'stripes', 'rayure', 'rayures']);
 add('estilo', ['CUADROS'], ['cuadros', 'checks', 'checkered', 'carreaux']);
 
+add('colorprincipal', ['AZUL'], ['azules','bleus','bleues','blues']);
+add('colorprincipal', ['VERDE'], ['verdes','verts','vertes','greens']);
+add('colorprincipal', ['ROJO'], ['roja','rojos','rojas','rouges','reds']);
+add('colorprincipal', ['BLANCO'], ['blanca','blancos','blancas','blancs','blanches']);
+add('tipo', ['TERCIOPELO','TERCIOPLEO','TERCIOPELO FR'], ['terciopelos']);
+// Color morphology: explicit language-specific irregular forms, plus regular
+// Spanish plurals and gender variants from canonical catalog colors.
+for (const code of Object.keys(labels.colorprincipal)) {
+  const key = normalize(code);
+  const forms = [/[AEIOU]$/.test(key) ? key + 'S' : key + 'ES'];
+  if (key.endsWith('O')) forms.push(key.slice(0, -1) + 'A', key.slice(0, -1) + 'AS');
+  for (const form of forms) if (!aliases.has(form)) add('colorprincipal', [code], [form]);
+}
+const colorForms = {
+  GRIS: ['grises', 'grise', 'greys', 'grays'],
+  NEGRO: ['noire', 'noires', 'noirs', 'blacks'],
+  VERDE: ['verte'], BLANCO: ['blanche', 'whites'],
+  AZUL: ['bleue'], AMARILLO: ['jaunes', 'yellows'],
+  MARRON: ['marrons', 'browns'], BEIGE: ['beiges'],
+  NARANJA: ['oranges'], MORADO: ['pourpres', 'purples'],
+  VIOLETA: ['violette', 'violettes', 'violets'], ROSA: ['roses', 'pinks'],
+};
+for (const [code, forms] of Object.entries(colorForms)) {
+  for (const form of forms) if (!aliases.has(normalize(form))) add('colorprincipal', [code], [form]);
+}
+// Generate conservative inflections from existing dictionary entries, never overwrite exact aliases.
+for (const [key, entry] of [...aliases]) {
+  if (!/^[A-Z]{4,}$/.test(key) || entry.fields.has('codmarca')) continue;
+  const variants = /[AEIOU]$/.test(key) ? [key + 'S'] : /[NRL]$/.test(key) ? [key + 'ES'] : [];
+  if (key.endsWith('O') && entry.fields.has('colorprincipal')) variants.push(key.slice(0,-1)+'A', key.slice(0,-1)+'AS');
+  for (const variant of variants) if (!aliases.has(variant)) aliases.set(variant, entry);
+}
 const maxAliasWords = Math.max(...[...aliases.keys()].map(key => key.split(' ').length));
+// Only dictionary words are corrected; references and unknown terms remain literal.
+const filler = new Set(normalize('busco busca buscar buscame buscamos buscando quiero queremos quisiera necesito necesitamos necesito encontrar encuentrame ensename mostrar muestrame dame que sean sea son es ser tenga tengan tiene tienen alguna alguno algunas algunos gustaria podria puedes puede poner tejidos tejido telas tela textiles textil para de del el la los las un una unos unas con en y color colores fabrics fabric textile textiles for the a an of with and in i need want looking show me use tissus tissu pour le la les des du de d l avec et en je cherche voudrais couleur couleurs recherche recherchez trouver montre souhaitez soit soient sont est des qui que avoir ayant please find search searching would like that are is be have has some any').split(' '));
+// Keep meaningful labels such as ESTAMPADO available as exact searches.
+const fuzzyWords = [...aliases].filter(([key, entry]) => /^[A-Z]{4,}$/.test(key) && !entry.fields.has('codmarca'));
+function distance(a, b) {
+  const rows = Array.from({length:a.length+1}, (_,i) => [i]);
+  rows[0] = Array.from({length:b.length+1}, (_,i)=>i);
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) {
+    rows[i][j] = Math.min(rows[i-1][j]+1, rows[i][j-1]+1, rows[i-1][j-1]+(a[i-1]!==b[j-1]));
+    if(i>1 && j>1 && a[i-1]===b[j-2] && a[i-2]===b[j-1]) rows[i][j]=Math.min(rows[i][j],rows[i-2][j-2]+1);
+  }
+  return rows[a.length][b.length];
+}
+const signature = entry => JSON.stringify([...entry.fields].map(([k,v])=>[k,[...v].sort()]).sort());
+function fuzzy(word) {
+  if (!/^[A-Z]{4,32}$/.test(word)) return null;
+  let best = word.length >= 7 ? 2 : 1, candidates = [];
+  for (const [key,entry] of fuzzyWords) {
+    if(Math.abs(key.length-word.length)>best) continue;
+    const d=distance(word,key);
+    if(d>best || d/Math.max(word.length,key.length)>0.26) continue;
+    if(d<best) { best=d; candidates=[]; }
+    candidates.push([key,entry]);
+  }
+  if (!candidates.length) return null;
+  if (new Set(candidates.map(([,e])=>signature(e))).size!==1) {
+    // Accept a broader dictionary entry only when it contains every competing classification.
+    const superset = candidates.find(([,e]) => candidates.every(([,other]) => [...other.fields].every(([k,v]) => [...v].every(code => e.fields.get(k)?.has(code)))));
+    return superset ?? null;
+  }
+  return candidates[0];
+}
 const sqlNorm = column => `upper(unaccent(replace(replace(COALESCE(${column}::text, ''), 'º', ''), '°', '')))`;
 const sqlWords = column => `BTRIM(regexp_replace(${sqlNorm(column)}, '[^[:alnum:]+]+', ' ', 'g'))`;
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -84,12 +133,13 @@ export function parseProductSearch(query) {
   // Preserve ordinary product references and punctuation for literal searches.
   if (!words.length || cleaned.length > 200 || words.length > 24) return [];
   const terms = [];
+  
   for (let i = 0; i < words.length;) {
     let found = false;
     for (let length = Math.min(maxAliasWords, words.length - i); length > 0; length--) {
       const phrase = words.slice(i, i + length).join(' ');
       const entry = aliases.get(phrase);
-      if (entry) {
+      if (entry && !(length === 1 && filler.has(phrase) && words.length > 1)) {
         terms.push({ phrase, ...entry });
         i += length;
         found = true;
@@ -98,6 +148,9 @@ export function parseProductSearch(query) {
     }
     if (found) continue;
     const word = words[i++];
+    if (filler.has(word)) { continue; }
+    const correction = fuzzy(word);
+    if (correction) { terms.push({phrase: correction[0], ...correction[1], strict:true}); continue; }
     if (/^\d{4,6}\+?$/.test(word)) {
       const suffix = /^(CICLOS?|CYCLES?|MARTINDALE)$/.test(words[i] ?? '');
       if (suffix) i++;
@@ -109,7 +162,7 @@ export function parseProductSearch(query) {
       terms.push({ phrase: word });
     }
   }
-  return terms;
+  return terms.some(term => term.fields || term.martindale !== undefined) ? terms : words.map(phrase => terms.find(term => term.phrase === phrase) ?? {phrase});
 }
 
 export function buildProductSearch(query) {
