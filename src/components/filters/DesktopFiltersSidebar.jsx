@@ -791,8 +791,8 @@ const FilterSearch = ({
 
 
 export default function DesktopFiltersSidebar({
-    mobileOpen = false,
-    onMobileClose,
+    mobileOpen: controlledMobileOpen = false,
+    onMobileClose: controlledMobileClose,
 }) {
     const {
         t
@@ -806,6 +806,46 @@ export default function DesktopFiltersSidebar({
 
     const navigate =
         useNavigate();
+
+    // El icono del header abre este mismo panel móvil, no un segundo filtro.
+    const [externalMobileOpen, setExternalMobileOpen] = useState(false);
+    const mobileOpen = controlledMobileOpen || externalMobileOpen;
+    const onMobileClose = useCallback(() => {
+        setExternalMobileOpen(false);
+        controlledMobileClose?.();
+    }, [controlledMobileClose]);
+
+    useEffect(() => {
+        const open = () => {
+            if (!window.matchMedia("(min-width: 1024px)").matches) {
+                setExternalMobileOpen(true);
+            }
+        };
+        window.addEventListener("openCatalogSidebarFilters", open);
+        return () => window.removeEventListener("openCatalogSidebarFilters", open);
+    }, []);
+
+    useEffect(() => {
+        if (!location.state?.openCatalogSidebarFilters) return;
+        if (!window.matchMedia("(min-width: 1024px)").matches) {
+            setExternalMobileOpen(true);
+        }
+        const { openCatalogSidebarFilters: ignored, ...restState } = location.state;
+        navigate(`${location.pathname}${location.search}${location.hash || ""}`, {
+            replace: true,
+            state: Object.keys(restState).length ? restState : null,
+        });
+    }, [location.pathname, location.search, location.hash, location.state, navigate]);
+
+    useEffect(() => {
+        const media = window.matchMedia("(min-width: 1024px)");
+        const onChange = (event) => {
+            if (event.matches) onMobileClose();
+        };
+        media.addEventListener?.("change", onChange);
+        return () => media.removeEventListener?.("change", onChange);
+    }, [onMobileClose]);
+
 
 
     const [

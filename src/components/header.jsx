@@ -40,7 +40,9 @@ import {
 
 import "tailwindcss/tailwind.css";
 
+import { createPortal } from "react-dom";
 import SearchBar from "./SearchBar";
+import FiltroButton from "./filters/buttonFiltro";
 import "./headerProgressive.css";
 import { useMarca } from "./MarcaContext";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -1092,6 +1094,8 @@ export const Header = () => {
         setShowProductsDropdown
     ] = useState(false);
 
+    const [showClassicFilters, setShowClassicFilters] = useState(false);
+
     const [
         showFabricLayer,
         setShowFabricLayer
@@ -2023,47 +2027,31 @@ export const Header = () => {
        FILTERS
        ────────────────────────────── */
 
-    const openFilters =
-        useCallback(() => {
-            closeAllDropdowns();
+    const openFilters = useCallback(() => {
+        closeAllDropdowns();
+        setShowSearchBar(false);
+        setShowMenu(false);
 
-            setShowSearchBar(
-                false
-            );
+        // En escritorio, la modal clásica se abre sobre la página actual.
+        if (window.matchMedia("(min-width: 1024px)").matches) {
+            setShowClassicFilters(true);
+            return;
+        }
 
-            setShowMenu(
-                false
-            );
+        // En móvil, solo el listado tiene el panel lateral del catálogo.
+        if (/^\/products\/?$/i.test(location.pathname)) {
+            window.dispatchEvent(new CustomEvent("openCatalogSidebarFilters"));
+            return;
+        }
 
-            if (
-                location.pathname
-                    .startsWith(
-                        "/products"
-                    )
-            ) {
-                window.dispatchEvent(
-                    new CustomEvent(
-                        "openProductFilters"
-                    )
-                );
+        navigate("/products", { state: { openCatalogSidebarFilters: true } });
+    }, [closeAllDropdowns, location.pathname, navigate]);
 
-                return;
-            }
+    const closeClassicFilters = useCallback(() => setShowClassicFilters(false), []);
 
-            navigate(
-                "/products",
-                {
-                    state: {
-                        openFilters:
-                            true
-                    }
-                }
-            );
-        }, [
-            closeAllDropdowns,
-            location.pathname,
-            navigate
-        ]);
+    useEffect(() => {
+        setShowClassicFilters(false);
+    }, [location.key]);
 
 
     /* ──────────────────────────────
@@ -2241,6 +2229,12 @@ export const Header = () => {
 
     return (
         <>
+            {showClassicFilters && createPortal(
+                <div className="fixed inset-0 z-[100]">
+                    <FiltroButton showFloatingButton={false} modalOnly onPanelClose={closeClassicFilters} />
+                </div>,
+                document.body
+            )}
             <AnimatePresence>
                 {showSearchBar && (
                     <SearchBar

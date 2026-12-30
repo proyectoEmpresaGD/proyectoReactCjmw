@@ -82,7 +82,9 @@ const useIsLargeScreen = () => useMediaQuery('(min-width: 1024px)');
 
 export default function FiltroButton({
     clearFiltersCallback,
-    showFloatingButton = true
+    showFloatingButton = true,
+    modalOnly = false,
+    onPanelClose,
 }) {
     const { t } = useTranslation('buttonFiltro');
     const navigate = useNavigate();
@@ -92,7 +94,15 @@ export default function FiltroButton({
 
     const isLarge = useIsLargeScreen();
 
-    const [isPanelOpen, setIsPanelOpen] = useState(false);
+    const [isPanelOpen, setIsPanelOpen] = useState(modalOnly);
+    const closePanel = useCallback(() => {
+        setIsPanelOpen(false);
+        onPanelClose?.();
+    }, [onPanelClose]);
+
+    useEffect(() => {
+        if (modalOnly && !isLarge) closePanel();
+    }, [modalOnly, isLarge, closePanel]);
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const hasAnyFilter = useMemo(() => (
         Object.values(filters || {}).some((v) => Array.isArray(v) ? v.length : false)
@@ -115,7 +125,7 @@ export default function FiltroButton({
 
     // Navegación con state: { openFilters: true } → solo abre panel en escritorio
     useEffect(() => {
-        if (!isLarge) return;
+        if (!isLarge || modalOnly) return;
 
         if (location.state?.openFilters) {
             openPanel();
@@ -128,12 +138,12 @@ export default function FiltroButton({
                 { replace: true, state: cleanedState },
             );
         }
-    }, [isLarge, location.hash, location.pathname, location.search, location.state, navigate, openPanel]);
+    }, [isLarge, modalOnly, location.hash, location.pathname, location.search, location.state, navigate, openPanel]);
 
     // Evento global: openProductFilters
     // 👉 Aquí SOLO reaccionamos en escritorio; en móvil lo maneja SubMenuCarousel
     useEffect(() => {
-        if (!isLarge) return;
+        if (!isLarge || modalOnly) return;
 
         const handleExternalOpen = (event) => {
             const requestedType = event?.detail?.productType;
@@ -148,7 +158,7 @@ export default function FiltroButton({
 
         window.addEventListener('openProductFilters', handleExternalOpen);
         return () => window.removeEventListener('openProductFilters', handleExternalOpen);
-    }, [isLarge, location.search, navigate, openPanel, productType]);
+    }, [isLarge, modalOnly, location.search, navigate, openPanel, productType]);
 
     const applyFilters = (selectedFilters) => {
         setFilters({
@@ -161,7 +171,7 @@ export default function FiltroButton({
         qs.set("type", productType);
         navigate(`/products?${qs.toString()}`);
 
-        setIsPanelOpen(false);
+        closePanel();
         try { window.scrollTo({ top: 0, behavior: "auto" }); } catch { }
     };
 
@@ -192,7 +202,7 @@ export default function FiltroButton({
             {/* PANEL LATERAL (FilterPanel solo renderiza en >= lg internamente) */}
             <FilterPanel
                 isOpen={isPanelOpen}
-                close={() => setIsPanelOpen(false)}
+                close={closePanel}
                 applyFilters={applyFilters}
                 currentFilters={filters}
                 clearFiltersCallback={clearFiltersCallback}
